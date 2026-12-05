@@ -30,7 +30,11 @@ struct DeviceView: View {
         }
         switch appearance.mode {
         case .off:
+<<<<<<< Updated upstream
             return "Seasonal colors for Halloween, Thanksgiving, Christmas and other holidays. Auto shows them on the holiday's dates; Always previews one."
+=======
+            return "Seasonal colors are off. Auto follows the calendar; Always previews a theme. Winter holidays can blend or show individually."
+>>>>>>> Stashed changes
         case .auto, .always:
             guard let next = appearance.upcomingHoliday else { return "No holiday today." }
             return "No holiday today. Next up: \(next.name)."
@@ -99,6 +103,12 @@ struct DeviceView: View {
                         ForEach(appearance.catalog.holidays) { holiday in
                             Text(holidayLabel(holiday)).tag(holiday.id)
                         }
+<<<<<<< Updated upstream
+=======
+                        if !appearance.includedWinterHolidayIDs.isEmpty {
+                            Text("Winter holidays (blended)").tag("winter")
+                        }
+>>>>>>> Stashed changes
                     }
                     .accessibilityIdentifier("holiday-preview")
                 }
@@ -109,6 +119,27 @@ struct DeviceView: View {
                     }
                 }
                 .accessibilityIdentifier("holiday-region")
+<<<<<<< Updated upstream
+=======
+                Picker("Winter theme", selection: $appearance.winterStyle) {
+                    ForEach(AppearanceSettings.WinterStyle.allCases) { style in
+                        Text(style.label).tag(style)
+                    }
+                }
+                .accessibilityIdentifier("winter-style")
+                ForEach(appearance.catalog.winterHolidays) { holiday in
+                    Toggle(holiday.name, isOn: Binding(
+                        get: { appearance.includedWinterHolidayIDs.contains(holiday.id) },
+                        set: { isIncluded in
+                            var included = appearance.includedWinterHolidayIDs
+                            if isIncluded { included.insert(holiday.id) }
+                            else { included.remove(holiday.id) }
+                            appearance.includedWinterHolidayIDs = included
+                        }
+                    ))
+                    .accessibilityIdentifier("winter-holiday-\(holiday.id)")
+                }
+>>>>>>> Stashed changes
             } header: {
                 Text("Appearance")
             } footer: {

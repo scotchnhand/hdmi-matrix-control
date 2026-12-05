@@ -62,6 +62,7 @@
       }
     },
     {
+<<<<<<< Updated upstream
       "id": "christmas",
       "name": "Christmas",
       "rule": { "type": "fixed", "month": 12, "day": 25 },
@@ -69,16 +70,61 @@
       "palette": {
         "dark": { "accent": "#f2c14e", "accent-text": "#2a1d00", "bg": "#070d0a", "glow-a": "#d42f3a", "glow-b": "#1f9d55" },
         "light": { "accent": "#6e5200", "accent-text": "#ffffff", "bg": "#f1f5f0", "glow-a": "#d42f3a", "glow-b": "#1f9d55" }
+=======
+      "id": "hanukkah",
+      "name": "Hanukkah",
+      "season": "winter",
+      "duration": 9,
+      "rule": { "type": "hebrew-date", "hebrewMonth": "Kislev", "hebrewDay": 24 },
+      "window": { "before": 14, "after": 0 },
+      "palette": {
+        "dark": { "accent": "#84a9ff", "accent-text": "#14100a", "bg": "#0a1124", "glow-a": "#84a9ff", "glow-b": "#f2d27a" },
+        "light": { "accent": "#1f4fbf", "accent-text": "#ffffff", "bg": "#eef2fb", "glow-a": "#4b78e0", "glow-b": "#d9a920" }
+      }
+    },
+    {
+      "id": "christmas",
+      "name": "Christmas",
+      "season": "winter",
+      "duration": 1,
+      "rule": { "type": "fixed", "month": 12, "day": 25 },
+      "window": { "before": 14, "after": 0 },
+      "palette": {
+        "dark": { "accent": "#ff888b", "accent-text": "#14100a", "bg": "#0d1410", "glow-a": "#ff888b", "glow-b": "#2fa36b" },
+        "light": { "accent": "#b3261e", "accent-text": "#ffffff", "bg": "#f6f1ec", "glow-a": "#d9423a", "glow-b": "#1b7a4b" }
+      }
+    },
+    {
+      "id": "kwanzaa",
+      "name": "Kwanzaa",
+      "season": "winter",
+      "duration": 7,
+      "rule": { "type": "fixed", "month": 12, "day": 26 },
+      "window": { "before": 14, "after": 0 },
+      "palette": {
+        "dark": { "accent": "#44c172", "accent-text": "#14100a", "bg": "#0c120d", "glow-a": "#44c172", "glow-b": "#d6453d" },
+        "light": { "accent": "#126d39", "accent-text": "#ffffff", "bg": "#f1f5ef", "glow-a": "#2f9e5b", "glow-b": "#c8352d" }
+>>>>>>> Stashed changes
       }
     },
     {
       "id": "new-year",
       "name": "New Year's",
+<<<<<<< Updated upstream
       "rule": { "type": "fixed", "month": 1, "day": 1 },
       "window": { "before": 1, "after": 0 },
       "palette": {
         "dark": { "accent": "#d4bfff", "accent-text": "#1f0f45", "bg": "#08081a", "glow-a": "#7c5cff", "glow-b": "#f5c542" },
         "light": { "accent": "#4b2aa8", "accent-text": "#ffffff", "bg": "#f1eff8", "glow-a": "#7c5cff", "glow-b": "#f5c542" }
+=======
+      "season": "winter",
+      "duration": 1,
+      "rule": { "type": "offset", "from": "christmas", "days": 7 },
+      "window": { "before": 14, "after": 0 },
+      "palette": {
+        "dark": { "accent": "#f2d06b", "accent-text": "#14100a", "bg": "#0b0c15", "glow-a": "#f2d06b", "glow-b": "#9fb0ff" },
+        "light": { "accent": "#785b00", "accent-text": "#ffffff", "bg": "#f5f3ea", "glow-a": "#d9b23a", "glow-b": "#5a6fd6" }
+>>>>>>> Stashed changes
       }
     },
     {
@@ -99,11 +145,19 @@
       { "date": "2026-10-31", "region": "CA", "expect": "halloween" },
       { "date": "2026-11-01", "region": "US", "expect": null },
 
+<<<<<<< Updated upstream
       { "date": "2026-11-22", "region": "US", "expect": null },
       { "date": "2026-11-23", "region": "US", "expect": "thanksgiving-us" },
       { "date": "2026-11-26", "region": "US", "expect": "thanksgiving-us" },
       { "date": "2026-11-26", "region": "CA", "expect": null },
       { "date": "2026-11-26", "region": "GB", "expect": null },
+=======
+      { "date": "2026-11-22", "region": "US", "expect": "hanukkah" },
+      { "date": "2026-11-23", "region": "US", "expect": "thanksgiving-us" },
+      { "date": "2026-11-26", "region": "US", "expect": "thanksgiving-us" },
+      { "date": "2026-11-26", "region": "CA", "expect": "hanukkah" },
+      { "date": "2026-11-26", "region": "GB", "expect": "hanukkah" },
+>>>>>>> Stashed changes
       { "date": "2027-11-25", "region": "US", "expect": "thanksgiving-us" },
       { "date": "2028-11-23", "region": "US", "expect": "thanksgiving-us" },
       { "date": "2029-11-22", "region": "US", "expect": "thanksgiving-us" },
@@ -112,7 +166,11 @@
       { "date": "2026-11-27", "region": "US", "expect": "black-friday" },
       { "date": "2026-11-27", "region": "CA", "expect": "black-friday" },
       { "date": "2026-11-27", "region": "GB", "expect": "black-friday" },
+<<<<<<< Updated upstream
       { "date": "2026-11-29", "region": "US", "expect": "black-friday" },
+=======
+      { "date": "2026-11-29", "region": "US", "expect": "hanukkah" },
+>>>>>>> Stashed changes
       { "date": "2028-11-24", "region": "US", "expect": "black-friday" },
       { "date": "2030-11-29", "region": "US", "expect": "black-friday" },
 
@@ -120,7 +178,11 @@
       { "date": "2026-11-30", "region": "CA", "expect": "cyber-monday" },
       { "date": "2028-11-27", "region": "US", "expect": "cyber-monday" },
       { "date": "2030-12-02", "region": "US", "expect": "cyber-monday" },
+<<<<<<< Updated upstream
       { "date": "2026-12-01", "region": "US", "expect": null },
+=======
+      { "date": "2026-12-01", "region": "US", "expect": "hanukkah" },
+>>>>>>> Stashed changes
 
       { "date": "2026-10-08", "region": "CA", "expect": null },
       { "date": "2026-10-09", "region": "CA", "expect": "thanksgiving-ca" },
@@ -130,6 +192,7 @@
       { "date": "2027-10-11", "region": "CA", "expect": "thanksgiving-ca" },
       { "date": "2028-10-09", "region": "CA", "expect": "thanksgiving-ca" },
 
+<<<<<<< Updated upstream
       { "date": "2026-12-10", "region": "US", "expect": null },
       { "date": "2026-12-11", "region": "US", "expect": "christmas" },
       { "date": "2026-12-25", "region": "GB", "expect": "christmas" },
@@ -138,6 +201,19 @@
 
       { "date": "2026-12-30", "region": "US", "expect": null },
       { "date": "2026-12-31", "region": "US", "expect": "new-year" },
+=======
+      { "date": "2026-12-03", "region": "US", "expect": "hanukkah" },
+      { "date": "2026-12-04", "region": "US", "expect": "hanukkah" },
+      { "date": "2026-12-10", "region": "US", "expect": "hanukkah" },
+      { "date": "2026-12-11", "region": "US", "expect": "hanukkah" },
+      { "date": "2026-12-12", "region": "US", "expect": "hanukkah" },
+      { "date": "2026-12-25", "region": "GB", "expect": "christmas" },
+      { "date": "2026-12-26", "region": "CA", "expect": "kwanzaa" },
+      { "date": "2026-12-27", "region": "US", "expect": "kwanzaa" },
+
+      { "date": "2026-12-30", "region": "US", "expect": "kwanzaa" },
+      { "date": "2026-12-31", "region": "US", "expect": "kwanzaa" },
+>>>>>>> Stashed changes
       { "date": "2027-01-01", "region": "CA", "expect": "new-year" },
       { "date": "2027-01-02", "region": "US", "expect": null },
 
@@ -150,14 +226,35 @@
       { "date": "2028-02-29", "region": "US", "expect": null }
     ],
     "upcoming": [
+<<<<<<< Updated upstream
       { "date": "2026-11-15", "region": "US", "expect": "thanksgiving-us" },
       { "date": "2026-11-15", "region": "CA", "expect": "black-friday" },
       { "date": "2026-11-27", "region": "US", "expect": "black-friday" },
       { "date": "2026-12-27", "region": "US", "expect": "new-year" },
+=======
+      { "date": "2026-11-15", "region": "US", "expect": "hanukkah" },
+      { "date": "2026-11-15", "region": "CA", "expect": "hanukkah" },
+      { "date": "2026-11-27", "region": "US", "expect": "black-friday" },
+      { "date": "2026-12-27", "region": "US", "expect": "kwanzaa" },
+>>>>>>> Stashed changes
       { "date": "2027-01-02", "region": "US", "expect": "valentines" },
       { "date": "2027-02-15", "region": "CA", "expect": "thanksgiving-ca" },
       { "date": "2027-02-15", "region": "US", "expect": "halloween" }
     ],
+<<<<<<< Updated upstream
+=======
+    "winter_themes": [
+      { "date": "2026-11-19", "region": "US", "style": "blend", "include": ["hanukkah", "christmas", "kwanzaa", "new-year"], "expect": null },
+      { "date": "2026-12-01", "region": "US", "style": "blend", "include": ["hanukkah", "christmas", "kwanzaa", "new-year"], "expect": "winter" },
+      { "date": "2026-12-04", "region": "US", "style": "individual", "include": ["hanukkah", "christmas", "kwanzaa", "new-year"], "expect": "hanukkah" },
+      { "date": "2026-12-25", "region": "US", "style": "individual", "include": ["christmas"], "expect": "christmas" },
+      { "date": "2026-12-12", "region": "US", "style": "individual", "include": ["kwanzaa"], "expect": "kwanzaa" },
+      { "date": "2026-12-31", "region": "US", "style": "individual", "include": ["kwanzaa", "new-year"], "expect": "kwanzaa" },
+      { "date": "2027-01-01", "region": "US", "style": "individual", "include": ["kwanzaa", "new-year"], "expect": "new-year" },
+      { "date": "2026-12-05", "region": "US", "style": "blend", "include": ["hanukkah"], "expect": "winter" },
+      { "date": "2026-12-12", "region": "US", "style": "individual", "include": [], "expect": null }
+    ],
+>>>>>>> Stashed changes
     "locale_regions": [
       { "locale": "en-US", "expect": "US" },
       { "locale": "en_US", "expect": "US" },

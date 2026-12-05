@@ -13,6 +13,11 @@ const el = {
   holidayRegion: document.getElementById('holidayRegion'),
   holidayPreview: document.getElementById('holidayPreview'),
   holidayPreviewField: document.getElementById('holidayPreviewField'),
+<<<<<<< Updated upstream
+=======
+  holidayWinterMode: document.getElementById('holidayWinterMode'),
+  holidayWinterIncludes: document.getElementById('holidayWinterIncludes'),
+>>>>>>> Stashed changes
   holidayStatus: document.getElementById('holidayStatus'),
   infoIp: document.getElementById('infoIp'),
   infoAccount: document.getElementById('infoAccount'),
@@ -92,6 +97,11 @@ const HOLIDAY_KEYS = {
   mode: 'hdmi-matrix-holiday-mode',       // off | auto | always
   region: 'hdmi-matrix-holiday-region',   // auto | US | CA
   preview: 'hdmi-matrix-holiday-preview', // holiday id shown by "always"
+<<<<<<< Updated upstream
+=======
+  winterMode: 'hdmi-matrix-winter-mode',  // blend | individual
+  winterHolidays: 'hdmi-matrix-winter-holidays', // JSON array of included holiday ids
+>>>>>>> Stashed changes
   css: 'hdmi-matrix-holiday-css',         // last applied stylesheet, to avoid a flash on load
 };
 const HOLIDAY_RECHECK_MS = 60 * 60 * 1000;
@@ -116,13 +126,37 @@ function writeStored(key, value) {
 }
 
 function holidaySettings() {
+<<<<<<< Updated upstream
+=======
+  let winterHolidays = null;
+  try {
+    const saved = localStorage.getItem(HOLIDAY_KEYS.winterHolidays);
+    const decoded = saved === null ? null : JSON.parse(saved);
+    if (Array.isArray(decoded)) winterHolidays = decoded.filter((id) => typeof id === 'string');
+  } catch (e) { /* use the full winter set */ }
+>>>>>>> Stashed changes
   return {
     mode: readStored(HOLIDAY_KEYS.mode, ['off', 'auto', 'always'], 'off'),
     region: readStored(HOLIDAY_KEYS.region, ['auto', 'US', 'CA'], 'auto'),
     preview: readStored(HOLIDAY_KEYS.preview, null, ''),
+<<<<<<< Updated upstream
   };
 }
 
+=======
+    winterMode: readStored(HOLIDAY_KEYS.winterMode, ['blend', 'individual'], 'blend'),
+    winterHolidays,
+  };
+}
+
+function selectedWinterHolidays(settings) {
+  const allowed = HolidayThemes.winterIDs(holidayCatalog);
+  return settings.winterHolidays === null
+    ? allowed
+    : settings.winterHolidays.filter((id) => allowed.includes(id));
+}
+
+>>>>>>> Stashed changes
 function holidayRegion(setting) {
   if (setting !== 'auto') return setting;
   const locales = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
@@ -154,6 +188,14 @@ function applyHolidayTheme() {
   el.holidayMode.value = settings.mode;
   el.holidayRegion.value = settings.region;
   el.holidayPreviewField.hidden = settings.mode !== 'always';
+<<<<<<< Updated upstream
+=======
+  el.holidayWinterMode.value = settings.winterMode;
+  const selected = holidayCatalog ? selectedWinterHolidays(settings) : [];
+  el.holidayWinterIncludes.querySelectorAll('input').forEach((box) => {
+    box.checked = selected.includes(box.value);
+  });
+>>>>>>> Stashed changes
 
   if (settings.mode === 'off') {
     setHolidayStyle('');
@@ -168,6 +210,7 @@ function applyHolidayTheme() {
 
   const today = HolidayThemes.fromLocalDate(new Date());
   const region = holidayRegion(settings.region);
+<<<<<<< Updated upstream
   let holiday;
   if (settings.mode === 'always') {
     holiday = holidayCatalog.holidays.find((h) => h.id === settings.preview)
@@ -176,6 +219,21 @@ function applyHolidayTheme() {
     if (holiday) el.holidayPreview.value = holiday.id;
   } else {
     holiday = HolidayThemes.activeHoliday(holidayCatalog, today, region);
+=======
+  const winterHolidays = selectedWinterHolidays(settings);
+  const options = { winterMode: settings.winterMode, winterHolidays };
+  let holiday;
+  if (settings.mode === 'always') {
+    holiday = settings.preview === 'winter'
+      ? HolidayThemes.blendedWinterTheme(holidayCatalog, today, winterHolidays)
+      : holidayCatalog.holidays.find((h) => h.id === settings.preview);
+    holiday = holiday
+      || HolidayThemes.upcomingHoliday(holidayCatalog, today, region, options)
+      || holidayCatalog.holidays[0];
+    if (holiday) el.holidayPreview.value = holiday.id;
+  } else {
+    holiday = HolidayThemes.activeHoliday(holidayCatalog, today, region, options);
+>>>>>>> Stashed changes
   }
 
   const css = holiday ? HolidayThemes.themeCss(holidayCatalog, holiday) : '';
@@ -184,7 +242,11 @@ function applyHolidayTheme() {
   if (css) {
     el.holidayStatus.textContent = `Showing the ${holiday.name} theme.`;
   } else {
+<<<<<<< Updated upstream
     const next = HolidayThemes.upcomingHoliday(holidayCatalog, today, region);
+=======
+    const next = HolidayThemes.upcomingHoliday(holidayCatalog, today, region, options);
+>>>>>>> Stashed changes
     el.holidayStatus.textContent = next
       ? `No holiday today. Next up: ${next.name}.`
       : 'No holiday today.';
@@ -192,13 +254,28 @@ function applyHolidayTheme() {
 }
 
 function fillHolidayPreviewOptions() {
+<<<<<<< Updated upstream
   el.holidayPreview.replaceChildren(...holidayCatalog.holidays.map((holiday) => {
+=======
+  const options = holidayCatalog.holidays.map((holiday) => {
+>>>>>>> Stashed changes
     const option = document.createElement('option');
     option.value = holiday.id;
     const regions = Array.isArray(holiday.regions) ? ` (${holiday.regions.join(', ')})` : '';
     option.textContent = holiday.name + regions;
     return option;
+<<<<<<< Updated upstream
   }));
+=======
+  });
+  if (HolidayThemes.winterIDs(holidayCatalog).length) {
+    const winter = document.createElement('option');
+    winter.value = 'winter';
+    winter.textContent = 'Winter holidays (blended)';
+    options.push(winter);
+  }
+  el.holidayPreview.replaceChildren(...options);
+>>>>>>> Stashed changes
 }
 
 function initHolidayThemes() {
@@ -219,6 +296,19 @@ function initHolidayThemes() {
     writeStored(HOLIDAY_KEYS.preview, el.holidayPreview.value);
     applyHolidayTheme();
   });
+<<<<<<< Updated upstream
+=======
+  el.holidayWinterMode.addEventListener('change', () => {
+    writeStored(HOLIDAY_KEYS.winterMode, el.holidayWinterMode.value);
+    applyHolidayTheme();
+  });
+  el.holidayWinterIncludes.addEventListener('change', () => {
+    const selected = Array.from(el.holidayWinterIncludes.querySelectorAll('input:checked'))
+      .map((box) => box.value);
+    writeStored(HOLIDAY_KEYS.winterHolidays, JSON.stringify(selected));
+    applyHolidayTheme();
+  });
+>>>>>>> Stashed changes
 
   // "Auto" follows the calendar: recheck when the tab comes back and hourly.
   document.addEventListener('visibilitychange', () => {

@@ -171,6 +171,18 @@ device reports it.
 
 ![The Device tab](images/08-device.png)
 
+The **Appearance** section controls optional holiday colors. Themes are
+**Off** by default. Choose **Auto** to apply a theme during its holiday
+window, or **Always** to reveal a preview picker and try a theme any time.
+The **Region** setting selects automatic, US, or Canadian holiday dates.
+For winter themes, choose **Blend** to move through the selected holiday
+palettes or **Individual** to show one holiday at a time. The checkboxes
+choose which winter holidays take part.
+
+![Opt-in holiday theme settings](images/12-holiday-theme.png)
+
+![Winter theme and holiday inclusion settings](images/13-winter-theme-settings.png)
+
 - **Connection**: which matrix the app talks to (tap to change, see
   [section 3](#3-connecting-to-your-matrix)).
 - **Matrix**: the device's IP address, account and firmware version.
@@ -222,11 +234,11 @@ of `matrix.local`. Some routers don't pass `.local` names reliably.
 
 ## Keeping this guide current
 
-The screenshots come from the `testWalkthrough` UI test, which drives the
-app through every step above against the demo matrix and fails if any of
-them stops working. CI runs it on every pull request and attaches the
-screenshots as an `ios-ui-screenshots` artifact. To refresh the images
-here after a UI change:
+The screenshots come from the `testWalkthrough` and
+`testHolidayThemeIsOptIn` UI tests, which drive the app against the demo
+matrix and fail if a step stops working. CI runs the UI tests on every pull
+request and attaches their screenshots as an `ios-ui-screenshots` artifact.
+To refresh the images here after a UI change:
 
 ```bash
 ios-app/scripts/capture_screenshots.sh

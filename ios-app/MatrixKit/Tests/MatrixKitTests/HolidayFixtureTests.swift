@@ -66,6 +66,31 @@ final class HolidayFixtureTests: XCTestCase {
         }
     }
 
+<<<<<<< Updated upstream
+=======
+    func testWinterThemeCases() throws {
+        let winterCases = cases("winter_themes")
+        XCTAssertFalse(winterCases.isEmpty)
+        for c in winterCases {
+            let iso = c["date"] as! String
+            let region = c["region"] as! String
+            let style = c["style"] as! String
+            let included = Set(c["include"] as! [String])
+            let date = try XCTUnwrap(HolidayDate(iso: iso))
+            XCTAssertEqual(
+                Self.catalog.activeHoliday(
+                    on: date,
+                    region: region,
+                    winterMode: style,
+                    includedWinterHolidayIDs: included
+                )?.id,
+                c["expect"] as? String,
+                "\(iso) \(style) \(included.sorted())"
+            )
+        }
+    }
+
+>>>>>>> Stashed changes
     func testLocaleRegionCases() {
         let locales = cases("locale_regions")
         XCTAssertFalse(locales.isEmpty)

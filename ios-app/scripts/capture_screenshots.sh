@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates the iOS user guide's screenshots (docs/ios-guide/images/) by
-# running the UI test walkthrough against the demo matrix and exporting the
-# screenshots it attaches.
+# running the UI test walkthrough and the opt-in holiday-theme test against
+# the demo matrix, then exporting their screenshots.
 #
 #   ios-app/scripts/capture_screenshots.sh ["iPhone 17 Pro"]
 #
@@ -26,6 +26,7 @@ xcodebuild test \
   -scheme HDMIMatrix \
   -destination "platform=iOS Simulator,name=$DEVICE" \
   -only-testing:HDMIMatrixUITests/HDMIMatrixUITests/testWalkthrough \
+  -only-testing:HDMIMatrixUITests/HDMIMatrixUITests/testHolidayThemeIsOptIn \
   -resultBundlePath "$WORK/run.xcresult" \
   -quiet
 

@@ -39,8 +39,14 @@ test('every holiday is well formed', () => {
   for (const holiday of catalog.holidays) {
     assert.match(holiday.id, /^[a-z0-9-]+$/);
     assert.ok(holiday.name, holiday.id);
+<<<<<<< Updated upstream
     assert.ok(['fixed', 'nth-weekday', 'offset'].includes(holiday.rule.type), holiday.id);
     if (holiday.rule.type === 'offset') assert.ok(ids.includes(holiday.rule.from), holiday.id);
+=======
+    assert.ok(['fixed', 'nth-weekday', 'offset', 'hebrew-date'].includes(holiday.rule.type), holiday.id);
+    if (holiday.rule.type === 'offset') assert.ok(ids.includes(holiday.rule.from), holiday.id);
+    if (holiday.season === 'winter') assert.ok(Number.isInteger(holiday.duration) && holiday.duration > 0, holiday.id);
+>>>>>>> Stashed changes
     assert.ok(Number.isInteger(holiday.window.before) && holiday.window.before >= 0, holiday.id);
     assert.ok(Number.isInteger(holiday.window.after) && holiday.window.after >= 0, holiday.id);
     for (const region of holiday.regions || []) assert.ok(catalog.regions.includes(region), holiday.id);
@@ -69,6 +75,20 @@ test('upcoming-holiday cases', () => {
   }
 });
 
+<<<<<<< Updated upstream
+=======
+test('winter blend, individual, and inclusion cases', () => {
+  assert.ok(catalog.cases.winter_themes.length > 0);
+  for (const c of catalog.cases.winter_themes) {
+    const found = themes.activeHoliday(catalog, themes.parseDate(c.date), c.region, {
+      winterMode: c.style,
+      winterHolidays: c.include,
+    });
+    assert.equal(found ? found.id : null, c.expect, `${c.date} ${c.style} ${c.include.join(',')}`);
+  }
+});
+
+>>>>>>> Stashed changes
 test('locale-region cases', () => {
   for (const c of catalog.cases.locale_regions) {
     assert.equal(themes.regionFromLocale(c.locale), c.expect, c.locale);
@@ -156,6 +176,32 @@ test('themes keep the contrast baseline', () => {
   }
 });
 
+<<<<<<< Updated upstream
+=======
+test('blended winter palettes keep the contrast baseline throughout the season', () => {
+  const winterHolidays = themes.winterIDs(catalog);
+  const start = themes.parseDate('2026-11-20');
+  const end = themes.parseDate('2027-01-15');
+  for (let day = Date.UTC(start.year, start.month - 1, start.day); day <= Date.UTC(end.year, end.month - 1, end.day); day += 86400000) {
+    const date = new Date(day);
+    const found = themes.activeHoliday(catalog, {
+      year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate(),
+    }, 'US', { winterMode: 'blend', winterHolidays });
+    if (!found || found.id !== 'winter') continue;
+    for (const scheme of ['dark', 'light']) {
+      const base = BASE[scheme];
+      const themed = { ...base, ...themes.cssVariables(found.palette[scheme], scheme) };
+      for (const [fg, bg] of PAIRS) {
+        const required = Math.min(contrast(base[fg], base[bg]), 7);
+        const actual = contrast(themed[fg], themed[bg]);
+        assert.ok(actual >= required,
+          `${date.toISOString().slice(0, 10)} ${scheme}: ${fg} on ${bg} is ${actual.toFixed(2)}:1, needs ${required.toFixed(2)}:1`);
+      }
+    }
+  }
+});
+
+>>>>>>> Stashed changes
 test('themeCss covers both schemes and rejects a broken palette', () => {
   const holiday = catalog.holidays[0];
   const css = themes.themeCss(catalog, holiday);

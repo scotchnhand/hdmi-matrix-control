@@ -62,8 +62,14 @@ public struct HolidayDate: Equatable, Sendable {
 /// One holiday: when it falls, how long its theme shows, and its colors.
 public struct Holiday: Decodable, Identifiable, Equatable, Sendable {
     /// When the holiday falls. `type` is `fixed` (month/day), `nth-weekday`
+<<<<<<< Updated upstream
     /// (the n-th `weekday` of `month`, 0 = Sunday) or `offset` (`days`
     /// after the holiday `from`). Unknown types never match.
+=======
+    /// (the n-th `weekday` of `month`, 0 = Sunday), `offset` (`days` after
+    /// the holiday `from`) or `hebrew-date` (a Hebrew month/day). Unknown
+    /// types never match.
+>>>>>>> Stashed changes
     public struct Rule: Decodable, Equatable, Sendable {
         public var type: String
         public var month: Int?
@@ -72,6 +78,11 @@ public struct Holiday: Decodable, Identifiable, Equatable, Sendable {
         public var n: Int?
         public var from: String?
         public var days: Int?
+<<<<<<< Updated upstream
+=======
+        public var hebrewMonth: String?
+        public var hebrewDay: Int?
+>>>>>>> Stashed changes
     }
 
     /// Days around the holiday on which its theme shows.
@@ -102,6 +113,13 @@ public struct Holiday: Decodable, Identifiable, Equatable, Sendable {
     public var rule: Rule
     public var window: Window
     public var palette: Palette
+<<<<<<< Updated upstream
+=======
+    /// `winter` holidays can be blended or shown individually.
+    public var season: String?
+    /// Inclusive number of civil days in the holiday itself.
+    public var duration: Int?
+>>>>>>> Stashed changes
 }
 
 /// The decoded holidays.json.
@@ -134,6 +152,7 @@ public struct HolidayCatalog: Decodable, Sendable {
         holidays.first { $0.id == id }
     }
 
+<<<<<<< Updated upstream
     /// The holiday whose window contains `date` for `region`, or nil.
     /// Earlier entries in the catalog win an overlap.
     public func activeHoliday(on date: HolidayDate, region: String) -> Holiday? {
@@ -146,12 +165,73 @@ public struct HolidayCatalog: Decodable, Sendable {
         for offset in 0...366 {
             let day = start + offset
             if let found = activeHoliday(onDay: day, year: HolidayDate(dayNumber: day).year, region: region) {
+=======
+    public var winterHolidays: [Holiday] {
+        holidays.filter { $0.season == "winter" }
+    }
+
+    /// The holiday theme showing on `date`, or nil. A holiday in its own
+    /// span wins a lead-in; otherwise the next holiday wins. Winter holidays
+    /// can be returned as one blended theme or individually.
+    public func activeHoliday(
+        on date: HolidayDate,
+        region: String,
+        winterMode: String = "individual",
+        includedWinterHolidayIDs: Set<String>? = nil
+    ) -> Holiday? {
+        let candidates = candidates(
+            onDay: date.dayNumber,
+            year: date.year,
+            region: region,
+            winterMode: winterMode,
+            includedWinterHolidayIDs: includedWinterHolidayIDs
+        )
+        guard let chosen = chooseCandidate(candidates, onDay: date.dayNumber) else { return nil }
+        return chosen.winter == nil ? chosen.holiday : blendedHoliday(chosen, onDay: date.dayNumber)
+    }
+
+    /// The holiday that is on now or comes up next -- the default preview.
+    public func upcomingHoliday(
+        from date: HolidayDate,
+        region: String,
+        winterMode: String = "individual",
+        includedWinterHolidayIDs: Set<String>? = nil
+    ) -> Holiday? {
+        let start = date.dayNumber
+        for offset in 0...366 {
+            let day = start + offset
+            let currentDate = HolidayDate(dayNumber: day)
+            if let found = activeHoliday(
+                on: currentDate,
+                region: region,
+                winterMode: winterMode,
+                includedWinterHolidayIDs: includedWinterHolidayIDs
+            ) {
+>>>>>>> Stashed changes
                 return found
             }
         }
         return nil
     }
 
+<<<<<<< Updated upstream
+=======
+    /// A blended winter palette for the preview picker, independent of
+    /// whether the current date is inside the winter theme window.
+    public func blendedWinterHoliday(
+        on date: HolidayDate,
+        includedWinterHolidayIDs: Set<String>? = nil
+    ) -> Holiday? {
+        let ids = includedWinterHolidayIDs ?? Set(winterHolidays.map(\.id))
+        let seasonYear = date.month >= 6 ? date.year : date.year - 1
+        let records = winterHolidays
+            .filter { ids.contains($0.id) }
+            .compactMap { occurrenceRecord(of: $0, in: seasonYear) }
+        guard let candidate = blendCandidate(records) else { return nil }
+        return blendedHoliday(candidate, onDay: date.dayNumber)
+    }
+
+>>>>>>> Stashed changes
     /// `fr-CA` / `en_US` / `zh-Hans-CN` -> `CA` / `US` / `CN`; empty if
     /// the identifier carries no region.
     public static func region(fromLocaleIdentifier identifier: String) -> String {
@@ -160,6 +240,7 @@ public struct HolidayCatalog: Decodable, Sendable {
         return region.map { $0.uppercased() } ?? ""
     }
 
+<<<<<<< Updated upstream
     private func activeHoliday(onDay dayNumber: Int, year: Int, region: String) -> Holiday? {
         holidays.first { holiday in
             guard holiday.regions?.contains(region) ?? true else { return false }
@@ -169,6 +250,191 @@ public struct HolidayCatalog: Decodable, Sendable {
                 return dayNumber >= day - holiday.window.before && dayNumber <= day + holiday.window.after
             }
         }
+=======
+    private struct OccurrenceRecord {
+        var holiday: Holiday
+        var first: Int
+        var last: Int
+        var start: Int
+        var end: Int
+    }
+
+    private struct Candidate {
+        var holiday: Holiday?
+        var winter: [OccurrenceRecord]?
+        var first: Int
+        var last: Int
+        var start: Int
+        var end: Int
+    }
+
+    private func candidates(
+        onDay dayNumber: Int,
+        year: Int,
+        region: String,
+        winterMode: String,
+        includedWinterHolidayIDs: Set<String>?
+    ) -> [Candidate] {
+        let ids = includedWinterHolidayIDs ?? Set(winterHolidays.map(\.id))
+        let blendWinter = winterMode == "blend"
+        var result: [Candidate] = []
+
+        for candidateYear in (year - 1)...(year + 1) {
+            var winterRecords: [OccurrenceRecord] = []
+            for holiday in holidays {
+                guard holiday.regions?.contains(region) ?? true else { continue }
+                let isWinter = holiday.season == "winter"
+                if isWinter && !ids.contains(holiday.id) { continue }
+                guard let record = occurrenceRecord(of: holiday, in: candidateYear) else { continue }
+                if isWinter && blendWinter {
+                    winterRecords.append(record)
+                } else if dayNumber >= record.start && dayNumber <= record.end {
+                    result.append(Candidate(
+                        holiday: holiday,
+                        winter: nil,
+                        first: record.first,
+                        last: record.last,
+                        start: record.start,
+                        end: record.end
+                    ))
+                }
+            }
+            if blendWinter, let blend = blendCandidate(winterRecords),
+               dayNumber >= blend.start && dayNumber <= blend.end {
+                result.append(blend)
+            }
+        }
+        return result
+    }
+
+    private func occurrenceRecord(of holiday: Holiday, in year: Int) -> OccurrenceRecord? {
+        guard let first = occurrence(of: holiday, in: year) else { return nil }
+        let last = first + max(1, holiday.duration ?? 1) - 1
+        return OccurrenceRecord(
+            holiday: holiday,
+            first: first,
+            last: last,
+            start: first - holiday.window.before,
+            end: last + holiday.window.after
+        )
+    }
+
+    private func blendCandidate(_ records: [OccurrenceRecord]) -> Candidate? {
+        guard let first = records.map(\.first).min(), let last = records.map(\.last).max(),
+              let start = records.map(\.start).min(), let end = records.map(\.end).max()
+        else { return nil }
+        return Candidate(holiday: nil, winter: records, first: first, last: last, start: start, end: end)
+    }
+
+    private func chooseCandidate(_ candidates: [Candidate], onDay dayNumber: Int) -> Candidate? {
+        let inside = candidates.filter { dayNumber >= $0.first && dayNumber <= $0.last }
+        if let latest = inside.max(by: { $0.first < $1.first }) { return latest }
+        let upcoming = candidates.filter { $0.first >= dayNumber }
+        if let closest = upcoming.min(by: { $0.first < $1.first }) { return closest }
+        return candidates.max(by: { $0.first < $1.first })
+    }
+
+    private func blendedHoliday(_ candidate: Candidate, onDay dayNumber: Int) -> Holiday? {
+        guard let records = candidate.winter, let first = records.first else { return candidate.holiday }
+        let ordered = records.sorted { midpoint($0) < midpoint($1) }
+        var from = ordered[0]
+        var to = ordered[0]
+        for index in ordered.indices where dayNumber >= midpoint(ordered[index]) {
+            from = ordered[index]
+            to = index + 1 < ordered.count ? ordered[index + 1] : ordered[index]
+        }
+        let span = midpoint(to) - midpoint(from)
+        let amount = from.holiday.id == to.holiday.id || span <= 0
+            ? 0
+            : max(0, min(1, Double(dayNumber - midpoint(from)) / Double(span)))
+        let palette = Holiday.Palette(
+            dark: blendedPalette(from.holiday.palette.dark, to.holiday.palette.dark, amount: amount, isDark: true),
+            light: blendedPalette(from.holiday.palette.light, to.holiday.palette.light, amount: amount, isDark: false)
+        )
+        var holiday = first.holiday
+        holiday.id = "winter"
+        holiday.name = "Winter holidays"
+        holiday.season = "winter"
+        holiday.palette = palette
+        return holiday
+    }
+
+    private func midpoint(_ record: OccurrenceRecord) -> Int {
+        record.first + (record.last - record.first) / 2
+    }
+
+    private func blendedPalette(
+        _ from: [String: String],
+        _ to: [String: String],
+        amount: Double,
+        isDark: Bool
+    ) -> [String: String] {
+        var result: [String: String] = [:]
+        for (token, fromHex) in from {
+            guard let toHex = to[token], let a = UInt32(fromHex.dropFirst(), radix: 16),
+                  let b = UInt32(toHex.dropFirst(), radix: 16)
+            else { continue }
+            result[token] = Self.hex(Self.mix(a, b, amount))
+        }
+        if let accent = result["accent"], let value = UInt32(accent.dropFirst(), radix: 16) {
+            let safeAccent = Self.contrastSafeAccent(value, isDark: isDark)
+            result["accent"] = Self.hex(safeAccent)
+            let ink: UInt32 = 0x14100A
+            let white: UInt32 = 0xFFFFFF
+            result["accent-text"] = Self.hex(Self.contrast(safeAccent, ink) >= Self.contrast(safeAccent, white) ? ink : white)
+        }
+        return result
+    }
+
+    private static func mix(_ a: UInt32, _ b: UInt32, _ amount: Double) -> UInt32 {
+        [16, 8, 0].reduce(UInt32(0)) { result, shift in
+            let from = Double((a >> shift) & 0xFF)
+            let to = Double((b >> shift) & 0xFF)
+            return result | (UInt32((from + (to - from) * amount).rounded()) << shift)
+        }
+    }
+
+    private static func hex(_ color: UInt32) -> String {
+        String(format: "#%06x", color)
+    }
+
+    private static func luminance(_ color: UInt32) -> Double {
+        let channels = [16, 8, 0].map { shift -> Double in
+            let value = Double((color >> shift) & 0xFF) / 255
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+    }
+
+    private static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+        let high = max(luminance(a), luminance(b))
+        let low = min(luminance(a), luminance(b))
+        return (high + 0.05) / (low + 0.05)
+    }
+
+    /// Interpolation can pass through a lower-contrast color even when both
+    /// holiday endpoints pass. Keep the accent close to the blend while
+    /// matching the web palette's surface contrast floor.
+    private static func contrastSafeAccent(_ color: UInt32, isDark: Bool) -> UInt32 {
+        let minimumLuminance = 0.405
+        let maximumLuminance = 0.1154
+        let current = luminance(color)
+        if (isDark && current >= minimumLuminance) || (!isDark && current <= maximumLuminance) {
+            return color
+        }
+        let target: UInt32 = isDark ? 0xFFFFFF : 0x000000
+        var low = 0.0
+        var high = 1.0
+        for _ in 0..<18 {
+            let middle = (low + high) / 2
+            let candidate = Self.mix(color, target, middle)
+            let passes = isDark
+                ? Self.luminance(candidate) >= minimumLuminance
+                : Self.luminance(candidate) <= maximumLuminance
+            if passes { high = middle } else { low = middle }
+        }
+        return Self.mix(color, target, high)
+>>>>>>> Stashed changes
     }
 
     /// The day number a holiday falls on in `year`, or nil for a rule this
@@ -190,6 +456,22 @@ public struct HolidayCatalog: Decodable, Sendable {
                   let baseDay = occurrence(of: base, in: year, depth: depth + 1)
             else { return nil }
             return baseDay + days
+<<<<<<< Updated upstream
+=======
+        case "hebrew-date":
+            guard rule.hebrewMonth == "Kislev", let day = rule.hebrewDay,
+                  (1...30).contains(day)
+            else { return nil }
+            var hebrew = Calendar(identifier: .hebrew)
+            let utc = TimeZone(secondsFromGMT: 0)!
+            hebrew.timeZone = utc
+            guard let date = hebrew.date(from: DateComponents(year: year + 3_761, month: 3, day: day))
+            else { return nil }
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = utc
+            let converted = HolidayDate(date, calendar: gregorian)
+            return converted.year == year ? converted.dayNumber : nil
+>>>>>>> Stashed changes
         default:
             return nil
         }

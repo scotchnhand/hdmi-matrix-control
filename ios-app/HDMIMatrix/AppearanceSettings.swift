@@ -6,6 +6,23 @@ import Observation
 /// holiday that works out to today. Stored in UserDefaults; off by default.
 @Observable
 final class AppearanceSettings {
+<<<<<<< Updated upstream
+=======
+    enum WinterStyle: String, CaseIterable, Identifiable {
+        case blend
+        case individual
+
+        var id: Self { self }
+
+        var label: String {
+            switch self {
+            case .blend: "Blend"
+            case .individual: "Individual"
+            }
+        }
+    }
+
+>>>>>>> Stashed changes
     enum Mode: String, CaseIterable, Identifiable {
         /// Never themed.
         case off
@@ -32,6 +49,11 @@ final class AppearanceSettings {
         static let mode = "holidayThemeMode"
         static let region = "holidayThemeRegion"
         static let preview = "holidayThemePreview"
+<<<<<<< Updated upstream
+=======
+        static let winterStyle = "holidayThemeWinterStyle"
+        static let winterHolidays = "holidayThemeWinterHolidays"
+>>>>>>> Stashed changes
     }
 
     let catalog: HolidayCatalog
@@ -54,6 +76,17 @@ final class AppearanceSettings {
         didSet { defaults.set(previewID, forKey: Key.preview) }
     }
 
+<<<<<<< Updated upstream
+=======
+    var winterStyle: WinterStyle {
+        didSet { defaults.set(winterStyle.rawValue, forKey: Key.winterStyle) }
+    }
+
+    var includedWinterHolidayIDs: Set<String> {
+        didSet { defaults.set(includedWinterHolidayIDs.sorted(), forKey: Key.winterHolidays) }
+    }
+
+>>>>>>> Stashed changes
     private(set) var today: HolidayDate
 
     init(
@@ -69,6 +102,16 @@ final class AppearanceSettings {
         let storedRegion = defaults.string(forKey: Key.region) ?? Self.automaticRegion
         region = catalog.regions.contains(storedRegion) ? storedRegion : Self.automaticRegion
         previewID = defaults.string(forKey: Key.preview) ?? ""
+<<<<<<< Updated upstream
+=======
+        winterStyle = defaults.string(forKey: Key.winterStyle).flatMap(WinterStyle.init) ?? .blend
+        let allWinter = Set(catalog.winterHolidays.map(\.id))
+        if let storedWinter = defaults.stringArray(forKey: Key.winterHolidays) {
+            includedWinterHolidayIDs = Set(storedWinter).intersection(allWinter)
+        } else {
+            includedWinterHolidayIDs = allWinter
+        }
+>>>>>>> Stashed changes
         today = HolidayDate(now)
     }
 
@@ -90,14 +133,39 @@ final class AppearanceSettings {
     var holiday: Holiday? {
         switch mode {
         case .off: nil
+<<<<<<< Updated upstream
         case .auto: catalog.activeHoliday(on: today, region: resolvedRegion)
         case .always: catalog.holiday(id: previewID) ?? upcomingHoliday ?? catalog.holidays.first
+=======
+        case .auto:
+            catalog.activeHoliday(
+                on: today,
+                region: resolvedRegion,
+                winterMode: winterStyle.rawValue,
+                includedWinterHolidayIDs: includedWinterHolidayIDs
+            )
+        case .always:
+            if previewID == "winter" {
+                catalog.blendedWinterHoliday(on: today, includedWinterHolidayIDs: includedWinterHolidayIDs)
+            } else {
+                catalog.holiday(id: previewID) ?? upcomingHoliday ?? catalog.holidays.first
+            }
+>>>>>>> Stashed changes
         }
     }
 
     /// The holiday that is on now or comes up next.
     var upcomingHoliday: Holiday? {
+<<<<<<< Updated upstream
         catalog.upcomingHoliday(from: today, region: resolvedRegion)
+=======
+        catalog.upcomingHoliday(
+            from: today,
+            region: resolvedRegion,
+            winterMode: winterStyle.rawValue,
+            includedWinterHolidayIDs: includedWinterHolidayIDs
+        )
+>>>>>>> Stashed changes
     }
 
     /// Call when the app comes forward or the day changes, so `auto`

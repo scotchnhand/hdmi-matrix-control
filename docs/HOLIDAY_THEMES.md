@@ -9,11 +9,23 @@ UI of its own, so it is not involved.
 | Where | Advanced → Appearance | Device tab → Appearance |
 | Holiday themes | Off / Auto / Always | Off / Auto / Always |
 | Region | Auto (browser language) / US / Canada | Automatic (device region) / US / Canada |
+<<<<<<< Updated upstream
+=======
+| Winter | Blend / Individual, with holiday inclusion toggles | Blend / Individual, with holiday inclusion toggles |
+>>>>>>> Stashed changes
 
 - **Off** — the normal look.
 - **Auto** — the theme shows on the holiday's dates and goes away afterwards.
 - **Always** — pick any theme to preview it, whatever the date.
 
+<<<<<<< Updated upstream
+=======
+Winter includes Hanukkah, Christmas, Kwanzaa, and New Year's. **Blend**
+interpolates between the palettes at each holiday's midpoint. **Individual**
+shows one holiday at a time. The inclusion checkboxes control which winter
+holidays appear in either mode.
+
+>>>>>>> Stashed changes
 The region only matters for holidays that differ by country: US Thanksgiving is
 the 4th Thursday of November, Canadian Thanksgiving the 2nd Monday of October.
 Everything is computed on the device from the local date; there are no network
@@ -28,10 +40,22 @@ calls beyond the web app loading its own `holidays.json`.
 | Thanksgiving (US) | 4th Thursday of November | Monday through Thursday |
 | Black Friday | day after US Thanksgiving | Friday through Sunday |
 | Cyber Monday | Monday after US Thanksgiving | that day |
+<<<<<<< Updated upstream
 | Christmas | December 25 | December 11–26 |
 | New Year's | January 1 | December 31 – January 1 |
 | Valentine's Day | February 14 | February 8–14 |
 
+=======
+| Hanukkah | 24 Kislev through 2 Tevet (first candle through eighth night) | 14-day lead-in through the final night |
+| Christmas | December 25 | December 11–25 |
+| Kwanzaa | December 26–January 1 | December 12–January 1 |
+| New Year's | January 1 | December 18–January 1 |
+| Valentine's Day | February 14 | February 8–14 |
+
+When windows overlap, a holiday in its own span takes priority. Otherwise the
+next holiday wins; if none is upcoming, the most recent holiday remains active.
+
+>>>>>>> Stashed changes
 ## `holidays.json`
 
 `docs/holidays.json` is the single definition both clients use. Two
@@ -55,6 +79,7 @@ Each entry in `holidays` has:
 | --- | --- |
 | `id`, `name` | Stable identifier and display name. |
 | `regions` | Optional list of regions (`US`, `CA`) the holiday is limited to. Omit for everywhere. |
+<<<<<<< Updated upstream
 | `rule` | `{"type": "fixed", "month", "day"}`, `{"type": "nth-weekday", "month", "weekday", "n"}` (weekday 0 = Sunday), or `{"type": "offset", "from": <id>, "days"}`. |
 | `window` | `before` / `after`: days around the holiday on which the theme shows. |
 | `palette` | `dark` and `light`, each with exactly the tokens listed in `tokens`. |
@@ -63,6 +88,20 @@ Order matters: when two windows overlap, the earlier entry wins. A client that
 meets a rule type it doesn't know treats that holiday as never active.
 
 `cases` holds the shared test cases (`active`, `upcoming`, `locale_regions`).
+=======
+| `rule` | `fixed`, `nth-weekday` (weekday 0 = Sunday), `offset`, or `hebrew-date` (`hebrewMonth` / `hebrewDay`). |
+| `season`, `duration` | `season: "winter"` marks an included winter holiday; `duration` is its inclusive span in civil days. |
+| `window` | `before` / `after`: extra days around the holiday span on which the theme shows. |
+| `palette` | `dark` and `light`, each with exactly the tokens listed in `tokens`. |
+
+Hanukkah uses the platform Hebrew calendar for Kislev 24, the civil evening
+when the first candle is lit. A client that meets a rule type it doesn't know
+treats that holiday as never active.
+
+`cases` holds the shared test cases (`active`, `upcoming`, `winter_themes`,
+`locale_regions`). The winter cases cover blend mode, individual mode, and
+holiday inclusion choices.
+>>>>>>> Stashed changes
 The web suite (`hdmi-matrix-ui/frontend-tests/holidays.test.js`) and MatrixKit's
 `HolidayFixtureTests.swift` both run them, the same way
 `docs/protocol-fixtures.json` keeps the protocol clients in step. Add a case

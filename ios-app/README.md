@@ -75,10 +75,10 @@ cd ios-app && xcodebuild test -project HDMIMatrix.xcodeproj -scheme HDMIMatrix \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-`testWalkthrough` also captures the user guide's screenshots. After a UI
-change, refresh them with `ios-app/scripts/capture_screenshots.sh`. CI
-runs both suites on every PR and uploads the walkthrough screenshots as
-an `ios-ui-screenshots` artifact.
+`testWalkthrough` and `testHolidayThemeIsOptIn` capture the user guide's
+screenshots. After a UI change, refresh them with
+`ios-app/scripts/capture_screenshots.sh`. CI runs both suites on every PR
+and uploads the UI screenshots as an `ios-ui-screenshots` artifact.
 
 ## Feature parity with the web app
 

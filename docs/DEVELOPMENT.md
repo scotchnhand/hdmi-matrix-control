@@ -81,12 +81,13 @@ cd ios-app && xcodebuild test -project HDMIMatrix.xcodeproj -scheme HDMIMatrix \
   same captured device responses as the Python suites, plus request
   serialization, host normalization, and error classification
 - `ios-app/HDMIMatrixUITests/` — XCUITests that drive every screen
-  against the demo matrix. `testWalkthrough` also produces the
-  [user guide](ios-guide/README.md)'s screenshots; if you change the UI,
-  re-run `ios-app/scripts/capture_screenshots.sh` and commit the images.
+  against the demo matrix. `testWalkthrough` and
+  `testHolidayThemeIsOptIn` also produce the [user guide](ios-guide/README.md)'s
+  screenshots; if you change the UI, re-run
+  `ios-app/scripts/capture_screenshots.sh` and commit the images.
 
 CI runs both (`ios-unit` and `ios-ui` jobs) on every PR, and attaches the
-walkthrough screenshots as an `ios-ui-screenshots` artifact so reviewers
+UI screenshots as an `ios-ui-screenshots` artifact so reviewers
 can see UI changes without building the app.
 
 If you're testing against the **real hardware**, read the "known hardware

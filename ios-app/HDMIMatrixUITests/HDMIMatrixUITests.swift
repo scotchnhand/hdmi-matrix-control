@@ -3,8 +3,8 @@ import XCTest
 /// End-to-end UI tests against the demo matrix (`-ui-testing` forces demo
 /// mode with throwaway settings, so runs are repeatable).
 ///
-/// `testWalkthrough` doubles as the source of the user guide's screenshots:
-/// each `snap("NN-name")` is saved in the test results, and
+/// The walkthrough and focused holiday-theme test produce the user guide's
+/// screenshots: each `snap("NN-name")` is saved in the test results, and
 /// `scripts/capture_screenshots.sh` copies them into docs/ios-guide/images/.
 final class HDMIMatrixUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -108,10 +108,35 @@ final class HDMIMatrixUITests: XCTestCase {
         let preview = app.buttons["holiday-preview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         preview.tap()
+<<<<<<< Updated upstream
         app.buttons["Halloween"].tap()
         expectLabel(preview, contains: "Halloween")
         XCTAssertTrue(app.staticTexts["Showing the Halloween theme."].waitForExistence(timeout: 5))
         snap("12-holiday-theme")
+=======
+        app.buttons["Winter holidays (blended)"].tap()
+        expectLabel(preview, contains: "Winter holidays (blended)")
+        XCTAssertTrue(app.staticTexts["Showing the Winter holidays theme."].waitForExistence(timeout: 5))
+        snap("12-holiday-theme")
+
+        let winterStyle = app.buttons["winter-style"]
+        scrollTo(winterStyle)
+        winterStyle.tap()
+        app.buttons["Individual"].tap()
+        expectLabel(winterStyle, contains: "Individual")
+
+        let kwanzaa = app.switches["winter-holiday-kwanzaa"]
+        scrollTo(kwanzaa)
+        XCTAssertEqual(kwanzaa.value as? String, "1")
+        toggle(kwanzaa)
+        XCTAssertEqual(kwanzaa.value as? String, "0")
+        let newYear = app.switches["winter-holiday-new-year"]
+        scrollTo(newYear)
+        XCTAssertEqual(newYear.value as? String, "1")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)))
+        snap("13-winter-theme-settings")
+>>>>>>> Stashed changes
     }
 
     func testRenameRejectsInvalidNames() {
