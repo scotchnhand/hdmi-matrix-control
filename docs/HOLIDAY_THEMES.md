@@ -31,6 +31,9 @@ calls beyond the web app loading its own `holidays.json`.
 | Christmas | December 25 | December 11–26 |
 | New Year's | January 1 | December 31 – January 1 |
 | Valentine's Day | February 14 | February 8–14 |
+| St. Patrick's Day | March 17 | March 3–17 |
+| Canada Day (CA) | July 1 | June 17 – July 1 |
+| Independence Day (US) | July 4 | June 20 – July 4 |
 
 ## `holidays.json`
 
