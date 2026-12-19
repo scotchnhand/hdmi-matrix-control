@@ -200,3 +200,122 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(device.requests.filter { $0.path == "/video.get" }.count, 1)
     }
 }
+
+private actor ControlledCache: StateCaching {
+    let loads = Gate()
+    let saves = Gate()
+    private(set) var keys: [String] = []
+
+    func load(key: String) async -> MatrixState? {
+        await loads.enter()
+        return key == "old" ? MockMatrixClient.initialState() : nil
+    }
+
+    func save(_ state: MatrixState, key: String) async {
+        await saves.enter()
+        keys.append(key)
+    }
+}
+
+private actor ControlledCredentials: Credentials {
+    let writes = Gate()
+    var fail = true
+    func allow() { fail = false }
+    func read() throws -> String? {
+        if fail { throw MatrixError("locked") }
+        return "original"
+    }
+    func write(_ password: String) async throws {
+        await writes.enter()
+        if fail { throw MatrixError("locked") }
+    }
+}
+
+extension SessionTests {
+    @MainActor
+    func testCacheOperationsStayOrderedAcrossHosts() async throws {
+        let cache = ControlledCache()
+        addTeardownBlock {
+            await cache.loads.resume()
+            await cache.saves.resume()
+        }
+        let store = MatrixStore(cache: cache)
+        let service = MockMatrixClient(latency: .zero)
+        store.connect(to: service, cacheKey: "old")
+        try await cache.loads.waitForFirst()
+        store.connect(to: service, cacheKey: "second")
+        await cache.loads.resume()
+        await store.cacheTask?.value
+        XCTAssertNil(store.state)
+        await store.refresh()
+        try await cache.saves.waitForFirst()
+        store.connect(to: service, cacheKey: "third")
+        await store.refresh()
+        await cache.saves.resume()
+        await store.cacheTask?.value
+        let keys = await cache.keys
+        XCTAssertEqual(keys, ["second", "third"])
+        XCTAssertFalse(store.isShowingCachedState)
+    }
+
+    @MainActor
+    func testDelayedCacheCannotReplaceLiveState() async throws {
+        let cache = ControlledCache()
+        addTeardownBlock { await cache.loads.resume() }
+        await cache.saves.resume()
+        let store = MatrixStore(cache: cache)
+        store.connect(to: MockMatrixClient(latency: .zero), cacheKey: "old")
+        try await cache.loads.waitForFirst()
+        await store.refresh()
+        await cache.loads.resume()
+        await store.cacheTask?.value
+        XCTAssertNotNil(store.state)
+        XCTAssertFalse(store.isShowingCachedState)
+    }
+
+    @MainActor
+    func testCredentialsGatePublication() async throws {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let credentials = ControlledCredentials()
+        addTeardownBlock { await credentials.writes.resume() }
+        let settings = ConnectionSettings(defaults: defaults, credentials: credentials)
+        await settings.load()
+        XCTAssertFalse(settings.ready)
+        XCTAssertNotNil(settings.errorMessage)
+        await credentials.allow()
+        await settings.load()
+        XCTAssertTrue(settings.ready)
+        XCTAssertEqual(settings.password, "original")
+        await credentials.lock()
+        let pending = Task {
+            await settings.save(host: "new", username: "user", password: "updated", demoMode: false)
+        }
+        try await credentials.writes.waitForFirst()
+        XCTAssertTrue(settings.saving)
+        let duplicate = await settings.save(host: "duplicate", username: "", password: "", demoMode: true)
+        XCTAssertFalse(duplicate)
+        await credentials.writes.resume()
+        let result = await pending.value
+        XCTAssertFalse(result)
+        XCTAssertNotNil(settings.errorMessage)
+        XCTAssertNil(defaults.string(forKey: "matrixHost"))
+        XCTAssertEqual(settings.host, "matrix.local")
+        XCTAssertEqual(settings.username, "admin")
+        XCTAssertTrue(settings.demoMode)
+        XCTAssertEqual(settings.password, "original")
+        XCTAssertEqual(settings.revision, 0)
+        await credentials.allow()
+        let saved = await settings.save(host: "new", username: "user", password: "updated", demoMode: false)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(settings.revision, 1)
+        XCTAssertEqual(settings.password, "updated")
+        XCTAssertEqual(defaults.string(forKey: "matrixHost"), "new")
+        XCTAssertNil(settings.errorMessage)
+    }
+}
+
+private extension ControlledCredentials {
+    func lock() { fail = true }
+}

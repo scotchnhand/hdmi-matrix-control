@@ -56,3 +56,17 @@ public struct MatrixStateCache: Sendable {
         try? FileManager.default.removeItem(at: fileURL)
     }
 }
+
+/// Construct the file cache lazily so directory lookup and any launch
+/// preparation run on this actor along with all file access and coding.
+public actor DiskStateCache {
+    private let create: @Sendable () -> MatrixStateCache
+    private lazy var cache = create()
+
+    public init(create: @escaping @Sendable () -> MatrixStateCache) {
+        self.create = create
+    }
+
+    public func load(key: String) -> MatrixState? { cache.load(key: key) }
+    public func save(_ state: MatrixState, key: String) { cache.save(state, key: key) }
+}

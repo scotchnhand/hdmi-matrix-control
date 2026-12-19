@@ -2,6 +2,13 @@ import Foundation
 import MatrixKit
 import Observation
 
+protocol StateCaching: Actor {
+    func load(key: String) async -> MatrixState?
+    func save(_ state: MatrixState, key: String) async
+}
+
+extension DiskStateCache: StateCaching {}
+
 /// Owns the current state, polls the device, and runs user actions --
 /// the native equivalent of the web app's `app.js`.
 @MainActor
@@ -15,11 +22,22 @@ final class MatrixStore {
     /// True while `state` is the last saved copy, not live data. The UI dims it
     /// and disables changes until the first live read replaces it.
     private(set) var isShowingCachedState = false
-    private let cache: MatrixStateCache?
+    private let cache: (any StateCaching)?
+    @ObservationIgnored private(set) var cacheTask: Task<Void, Never>?
+
+    /// Actor jobs alone need not run FIFO. Keep a single chain across
+    /// reconnects so a mismatched load cannot delete a newer write.
+    private func enqueue(_ operation: @escaping @MainActor () async -> Void) {
+        cacheTask = Task { [previous = cacheTask] in
+            await previous?.value
+            await operation()
+        }
+    }
+
     /// Which host (or demo mode) the current state belongs to; keys the cache file.
     private var cacheKey: String?
 
-    init(cache: MatrixStateCache? = nil) {
+    init(cache: (any StateCaching)? = nil) {
         self.cache = cache
     }
     /// Number of user actions in flight. Polls stand down while any are
@@ -78,8 +96,17 @@ final class MatrixStore {
         notice = nil
         generation += 1
         self.cacheKey = cacheKey
-        state = cacheKey.flatMap { cache?.load(key: $0) }
-        isShowingCachedState = state != nil
+        state = nil
+        isShowingCachedState = false
+        if let cache, let cacheKey {
+            enqueue { [weak self, generation] in
+                guard self?.generation == generation,
+                      let cached = await cache.load(key: cacheKey),
+                      let self, self.generation == generation, self.state == nil else { return }
+                self.state = cached
+                self.isShowingCachedState = true
+            }
+        }
         tracker.reset()
         self.checksNetwork = checksNetwork
         if checksNetwork, let latestSnapshot {
@@ -126,8 +153,8 @@ final class MatrixStore {
         let changed = next != state || isShowingCachedState
         state = next
         isShowingCachedState = false
-        if changed, let cacheKey {
-            cache?.save(next, key: cacheKey)
+        if changed, let cache, let cacheKey {
+            enqueue { await cache.save(next, key: cacheKey) }
         }
     }
 
@@ -188,7 +215,7 @@ final class MatrixStore {
     func perform(
         optimistic: ((inout MatrixState) -> Void)? = nil,
         expectOffline: Duration? = nil,
-        onSuccess: (() -> Void)? = nil,
+        onSuccess: (@MainActor () async -> Void)? = nil,
         _ action: @escaping (any MatrixService) async throws -> Void
     ) -> Task<Void, Never>? {
         // Backstop for the disabled controls: nothing changes while the state is cached.
@@ -206,7 +233,7 @@ final class MatrixStore {
             do {
                 try await action(service)
                 guard !Task.isCancelled, generation == self.generation else { return }
-                onSuccess?()
+                await onSuccess?()
                 guard generation == self.generation else { return }
                 if let expectOffline {
                     tracker.expectOffline(for: expectOffline, now: .now)

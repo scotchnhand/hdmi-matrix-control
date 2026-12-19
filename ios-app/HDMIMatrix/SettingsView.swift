@@ -14,6 +14,12 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let message = settings.errorMessage {
+                    Text(message)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("settings-error")
+                }
+                if settings.saving { ProgressView("Saving…") }
                 Section {
                     Toggle("Demo mode", isOn: $demoMode)
                         .tint(.green) // on/off color stays fixed under a holiday theme
@@ -45,21 +51,30 @@ struct SettingsView: View {
                 .autocorrectionDisabled()
                 .disabled(demoMode)
             }
+            .disabled(settings.saving)
+            .interactiveDismissDisabled(settings.saving)
             .navigationTitle("Connection")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .disabled(settings.saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        settings.save(host: host, username: username, password: password, demoMode: demoMode)
-                        dismiss()
+                        Task {
+                            if await settings.save(
+                                host: host, username: username, password: password, demoMode: demoMode
+                            ) {
+                                dismiss()
+                            }
+                        }
                     }
-                    .disabled(!demoMode && MatrixClient.normalizeHost(host) == nil)
+                    .disabled(settings.saving || (!demoMode && MatrixClient.normalizeHost(host) == nil))
                 }
             }
             .onAppear {
+                settings.clearSaveError()
                 host = settings.host
                 username = settings.username
                 password = settings.password

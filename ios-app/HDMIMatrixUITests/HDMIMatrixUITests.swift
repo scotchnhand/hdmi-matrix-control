@@ -169,6 +169,20 @@ final class HDMIMatrixUITests: XCTestCase {
         XCTAssertFalse(app.buttons["route-2-3"].isSelected)
     }
 
+    func testFailedSaveKeepsSettingsOpen() {
+        app.terminate()
+        app.launchArguments.append("-ui-testing-save-error")
+        app.launch()
+        XCTAssertTrue(app.buttons["route-1-3"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Device"].tap()
+        app.buttons["connection-row"].tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["settings-error"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Save"].isEnabled)
+        snap("settings-save-error")
+        app.buttons["Cancel"].tap()
+    }
+
     func testConnectionAccessoryShowsDemo() {
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Demo matrix"].exists)

@@ -5,16 +5,21 @@ import Security
 
 /// Where the matrix is and how to log in. Host/username/demo flag live in
 /// UserDefaults; the password lives in the Keychain.
+@MainActor
 @Observable
 final class ConnectionSettings {
     private enum Key {
         static let host = "matrixHost"
         static let username = "matrixUsername"
         static let demoMode = "demoMode"
-        static let keychainAccount = "matrixPassword"
     }
 
     private let defaults: UserDefaults
+    private let credentials: any Credentials
+    private(set) var ready = false
+    private(set) var saving = false
+    private(set) var errorMessage: String?
+    private var loading = false
 
     private(set) var host: String
     private(set) var username: String
@@ -23,11 +28,12 @@ final class ConnectionSettings {
     /// Bumped on every save so the app reconnects.
     private(set) var revision = 0
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, credentials: any Credentials = Keychain()) {
+        self.credentials = credentials
         self.defaults = defaults
         host = defaults.string(forKey: Key.host) ?? "matrix.local"
         username = defaults.string(forKey: Key.username) ?? "admin"
-        password = Keychain.read(Key.keychainAccount) ?? "admin"
+        password = ""
         // Default to demo mode until the user has configured a real host,
         // so the first launch shows something useful.
         demoMode = defaults.object(forKey: Key.demoMode) as? Bool ?? true
@@ -41,7 +47,7 @@ final class ConnectionSettings {
         UserDefaults().removePersistentDomain(forName: suite)
         let defaults = UserDefaults(suiteName: suite)!
         defaults.set(true, forKey: Key.demoMode)
-        let settings = ConnectionSettings(defaults: defaults)
+        let settings = ConnectionSettings(defaults: defaults, credentials: DemoCredentials())
         settings.simulatesSlowDemo = CommandLine.arguments.contains("-ui-testing-slow-demo")
         return settings
     }
@@ -49,7 +55,34 @@ final class ConnectionSettings {
     /// UI tests only: the demo answers slowly, so a cached state stays on screen long enough to check.
     var simulatesSlowDemo = false
 
-    func save(host: String, username: String, password: String, demoMode: Bool) {
+    func load() async {
+        guard !loading, !ready else { return }
+        loading = true
+        defer { loading = false }
+        errorMessage = nil
+        do {
+            password = try await credentials.read() ?? "admin"
+            ready = true
+        } catch {
+            errorMessage = "Couldn’t read the password from Keychain. Unlock your device and try again."
+        }
+    }
+
+    func clearSaveError() {
+        if ready { errorMessage = nil }
+    }
+
+    func save(host: String, username: String, password: String, demoMode: Bool) async -> Bool {
+        guard ready, !saving else { return false }
+        saving = true
+        defer { saving = false }
+        errorMessage = nil
+        do {
+            try await credentials.write(password)
+        } catch {
+            errorMessage = "Couldn’t save the password to Keychain. Your settings haven’t changed."
+            return false
+        }
         self.host = MatrixClient.normalizeHost(host) ?? host.trimmingCharacters(in: .whitespacesAndNewlines)
         self.username = username
         self.password = password
@@ -57,8 +90,8 @@ final class ConnectionSettings {
         defaults.set(self.host, forKey: Key.host)
         defaults.set(username, forKey: Key.username)
         defaults.set(demoMode, forKey: Key.demoMode)
-        Keychain.write(password, account: Key.keychainAccount)
         revision += 1
+        return true
     }
 
     func makeService() -> any MatrixService {
@@ -69,33 +102,51 @@ final class ConnectionSettings {
     }
 }
 
-private enum Keychain {
-    private static let service = "HDMIMatrix"
+protocol Credentials: Actor {
+    func read() async throws -> String?
+    func write(_ password: String) async throws
+}
 
-    private static func query(_ account: String) -> [String: Any] {
+private actor DemoCredentials: Credentials {
+    func read() -> String? { nil }
+    func write(_ password: String) throws {
+        if CommandLine.arguments.contains("-ui-testing-save-error") {
+            throw MatrixError("Simulated Keychain failure")
+        }
+    }
+}
+
+private actor Keychain: Credentials {
+    private var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrService as String: "HDMIMatrix",
+            kSecAttrAccount as String: "matrixPassword",
         ]
     }
 
-    static func read(_ account: String) -> String? {
-        var q = query(account)
+    func read() throws -> String? {
+        var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data
-        else { return nil }
-        return String(decoding: data, as: UTF8.self)
+        let status = SecItemCopyMatching(q as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data,
+              let password = String(data: data, encoding: .utf8)
+        else { throw MatrixError("Keychain read failed (\(status))") }
+        return password
     }
 
-    static func write(_ value: String, account: String) {
-        SecItemDelete(query(account) as CFDictionary)
-        var q = query(account)
-        q[kSecValueData as String] = Data(value.utf8)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(q as CFDictionary, nil)
+    func write(_ password: String) throws {
+        let change = [kSecValueData as String: Data(password.utf8)]
+        var status = SecItemUpdate(query as CFDictionary, change as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query
+            item[kSecValueData as String] = Data(password.utf8)
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw MatrixError("Keychain write failed (\(status))") }
     }
 }

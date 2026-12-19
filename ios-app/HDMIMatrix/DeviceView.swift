@@ -165,9 +165,7 @@ struct DeviceView: View {
                     store.perform(onSuccess: {
                         // Keep the app's own login in step, or the next
                         // re-login (e.g. after a reboot) would fail.
-                        if !settings.demoMode {
-                            settings.save(host: settings.host, username: u, password: p, demoMode: false)
-                        }
+                        await saveConnection(host: settings.host, username: u, password: p)
                     }) {
                         try await $0.setCredentials(user: u, password: p)
                     }
@@ -236,15 +234,22 @@ struct DeviceView: View {
         }
     }
 
+    private func saveConnection(host: String, username: String, password: String) async {
+        guard !settings.demoMode else { return }
+        let generation = store.generation
+        let saved = await settings.save(host: host, username: username, password: password, demoMode: false)
+        if !saved, store.generation == generation {
+            store.errorMessage = "The matrix changed, but the app couldn’t save the new connection. Update it in Connection settings."
+        }
+    }
+
     private func run(_ action: DangerAction) {
         switch action {
         case .network:
             let (i, m, g) = (ip, mask, gateway)
             store.perform(expectOffline: .seconds(30), onSuccess: {
                 // Follow the matrix to its new address.
-                if !settings.demoMode {
-                    settings.save(host: i, username: settings.username, password: settings.password, demoMode: false)
-                }
+                await saveConnection(host: i, username: settings.username, password: settings.password)
             }) {
                 try await $0.setNetwork(ip: i, mask: m, gateway: g)
             }
