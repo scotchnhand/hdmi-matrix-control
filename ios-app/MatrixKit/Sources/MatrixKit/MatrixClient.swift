@@ -22,6 +22,8 @@ public actor MatrixClient: MatrixService {
     /// the likelier problem than a slow device, so we fail fast.
     private var hasConnected = false
     private var tail: Task<Void, Never>?
+    /// Includes the active operation and callers waiting for their turn.
+    private(set) var pendingOperations = 0
 
     /// Reduce whatever the user typed to a bare host (and optional port):
     /// `http://192.168.1.168/` and ` matrix.local ` both work. Returns nil
@@ -87,17 +89,23 @@ public actor MatrixClient: MatrixService {
         }
         do {
             do {
+                try Task.checkCancellation()
                 let text = try await transport(req)
+                try Task.checkCancellation()
                 hasConnected = true
                 return text
             } catch let error as URLError where hasConnected && method == "GET" && Self.isTransient(error) {
                 // The device may have closed an idle keep-alive connection
                 // behind our back. Reads are idempotent, so retry once.
+                try Task.checkCancellation()
                 return try await transport(req)
             }
+        } catch is CancellationError {
+            throw CancellationError()
         } catch let error as MatrixError {
             throw error
         } catch {
+            try Task.checkCancellation()
             if let urlError = error as? URLError, let issue = Self.networkIssue(for: urlError) {
                 throw MatrixError(issue.message, isConnectivity: true, networkIssue: issue)
             }
@@ -143,13 +151,24 @@ public actor MatrixClient: MatrixService {
     /// so every call goes through this single queue. (Actor isolation alone
     /// isn't enough: actors are re-entrant across `await`.)
     private func serialized<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
+        try Task.checkCancellation()
+        pendingOperations += 1
+        defer { pendingOperations -= 1 }
         let previous = tail
         let task = Task<T, Error> {
+            // Even cancelled waiters must drain their predecessor before releasing the tail.
             await previous?.value
+            try Task.checkCancellation()
             return try await operation()
         }
         tail = Task { _ = try? await task.value }
-        return try await task.value
+        return try await withTaskCancellationHandler {
+            let result = await task.result
+            try Task.checkCancellation()
+            return try result.get()
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     // MARK: - Auth

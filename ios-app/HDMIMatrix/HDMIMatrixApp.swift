@@ -19,8 +19,12 @@ struct HDMIMatrixApp: App {
                 .environment(\.holidayColors, holidayColors)
                 // nil keeps the asset catalog's accent color.
                 .tint(holidayColors?.accent)
-                .task(id: settings.revision) {
+                .onChange(of: settings.revision, initial: true) {
                     store.connect(using: settings)
+                }
+                .task(id: scenePhase == .active ? store.generation : nil) {
+                    guard scenePhase == .active else { return }
+                    await store.poll()
                 }
                 .task {
                     // UI tests feed a fixed path instead of the real one (see NetworkPathSnapshot.forLaunch).
@@ -43,5 +47,15 @@ struct HDMIMatrixApp: App {
                     appearance.refreshDay()
                 }
         }
+    }
+}
+
+extension MatrixStore {
+    func connect(using settings: ConnectionSettings) {
+        connect(
+            to: settings.makeService(),
+            cacheKey: MatrixStateCache.key(host: settings.host, demoMode: settings.demoMode),
+            checksNetwork: !settings.demoMode
+        )
     }
 }
