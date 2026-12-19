@@ -53,6 +53,37 @@ final class ConnectionTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.expectOfflineUntil, until)
     }
 
+    func testNetworkIssueFailuresDoNotCountTowardLost() {
+        var tracker = ConnectionTracker()
+        let offline = MatrixError(NetworkIssue.offline.message, isConnectivity: true, networkIssue: .offline)
+        for _ in 0..<3 { tracker.recordFailure(offline, now: t0) }
+        XCTAssertEqual(tracker.consecutiveFailures, 0)
+        XCTAssertEqual(tracker.connection, .connecting)
+        XCTAssertEqual(tracker.networkIssue, .offline)
+        XCTAssertEqual(tracker.lastError, NetworkIssue.offline.message)
+    }
+
+    func testPathIssueStopsPolling() {
+        var tracker = ConnectionTracker()
+        tracker.recordSuccess()
+        tracker.setPathIssue(.cellularOnly)
+        XCTAssertFalse(tracker.shouldPoll)
+        XCTAssertEqual(tracker.connection, .connecting)
+        XCTAssertEqual(tracker.lastError, NetworkIssue.cellularOnly.message)
+
+        tracker.setPathIssue(nil)
+        XCTAssertTrue(tracker.shouldPoll)
+        XCTAssertNil(tracker.lastError)
+    }
+
+    func testSuccessClearsRequestIssue() {
+        var tracker = ConnectionTracker()
+        tracker.recordFailure(MatrixError("x", isConnectivity: true, networkIssue: .offline), now: t0)
+        XCTAssertEqual(tracker.networkIssue, .offline)
+        tracker.recordSuccess()
+        XCTAssertNil(tracker.networkIssue)
+    }
+
     func testActionFailure() {
         var tracker = ConnectionTracker()
         tracker.recordSuccess()

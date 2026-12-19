@@ -1,5 +1,6 @@
 import MatrixKit
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @Environment(MatrixStore.self) private var store
@@ -118,15 +119,30 @@ struct StateGate<Content: View>: View {
                     .foregroundStyle(.secondary)
                 // Once an attempt has failed, say why and offer a way out
                 // instead of leaving an unchanging spinner.
-                if let error = store.lastError, store.consecutiveFailures > 0 {
+                if let error = store.lastError, store.consecutiveFailures > 0 || store.networkIssue != nil {
                     VStack(spacing: 12) {
                         Text(error)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                        Text("Retrying… attempt \(store.consecutiveFailures + 1)")
-                            .font(.footnote)
-                            .foregroundStyle(.tertiary)
+                        if store.networkIssue != nil {
+                            Text("Waiting for the network…")
+                                .font(.footnote)
+                                .foregroundStyle(.tertiary)
+                        } else {
+                            Text("Retrying… attempt \(store.consecutiveFailures + 1)")
+                                .font(.footnote)
+                                .foregroundStyle(.tertiary)
+                        }
+                        if store.networkIssue == .localNetworkDenied {
+                            Button("Open Settings") {
+                                if let url = URL(string: UIApplication.openSettingsURLString) {
+                                    UIApplication.shared.open(url)
+                                }
+                            }
+                            .buttonStyle(.glassProminent)
+                            .accessibilityIdentifier("open-settings")
+                        }
                         Button("Connection Settings") { showingSettings = true }
                             .buttonStyle(.glass)
                     }

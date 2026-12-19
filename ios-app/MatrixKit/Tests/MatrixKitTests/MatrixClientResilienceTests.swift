@@ -114,6 +114,29 @@ final class MatrixClientResilienceTests: XCTestCase {
         await assertMessage(flaky, contains: "isn't on Wi-Fi")
     }
 
+    func testNoWiFiIsTaggedAsNetworkIssue() async throws {
+        let flaky = FlakyDevice()
+        flaky.failNext(.notConnectedToInternet)
+        do {
+            _ = try await flaky.client().state()
+            XCTFail("expected a connectivity error")
+        } catch let error as MatrixError {
+            XCTAssertEqual(error.networkIssue, .offline)
+            XCTAssertEqual(error.message, NetworkIssue.offline.message)
+        }
+    }
+
+    func testTimeoutIsNotTaggedAsNetworkIssue() async throws {
+        let flaky = FlakyDevice()
+        flaky.failNext(.timedOut)
+        do {
+            _ = try await flaky.client().state()
+            XCTFail("expected a connectivity error")
+        } catch let error as MatrixError {
+            XCTAssertNil(error.networkIssue)
+        }
+    }
+
     private func assertMessage(
         _ flaky: FlakyDevice, contains fragment: String,
         file: StaticString = #filePath, line: UInt = #line

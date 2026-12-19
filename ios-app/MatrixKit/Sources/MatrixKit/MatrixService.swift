@@ -5,10 +5,14 @@ public struct MatrixError: LocalizedError, Equatable, Sendable {
     /// True when the device couldn't be reached at all (as opposed to it
     /// rejecting a request, or input failing validation).
     public var isConnectivity: Bool
+    /// Set when the failure has a known network cause (no Wi-Fi, Local Network
+    /// denied). The app shows that cause instead of "Connection lost".
+    public var networkIssue: NetworkIssue?
 
-    public init(_ message: String, isConnectivity: Bool = false) {
+    public init(_ message: String, isConnectivity: Bool = false, networkIssue: NetworkIssue? = nil) {
         self.message = message
         self.isConnectivity = isConnectivity
+        self.networkIssue = networkIssue
     }
 
     public var errorDescription: String? { message }

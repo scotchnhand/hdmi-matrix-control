@@ -33,6 +33,13 @@ final class MatrixStore {
     /// The most recent poll error while still retrying, so the connecting
     /// screen can explain the delay. Cleared by a successful read.
     var lastError: String? { tracker.lastError }
+    /// The network problem to explain on screen (no Wi-Fi, Local Network denied), if any.
+    var networkIssue: NetworkIssue? { tracker.networkIssue }
+
+    /// Whether the path monitor applies: off in demo mode, which never contacts a device.
+    private var checksNetwork = false
+    /// The last path snapshot, kept so a connect can apply it even if it arrived first.
+    private var latestSnapshot: NetworkPathSnapshot?
 
     var isBusy: Bool { pendingActions > 0 }
 
@@ -44,14 +51,20 @@ final class MatrixStore {
     }
 
     func connect(using settings: ConnectionSettings) {
-        connect(to: settings.makeService())
+        connect(to: settings.makeService(), checksNetwork: !settings.demoMode)
     }
 
-    func connect(to service: any MatrixService) {
+    func connect(to service: any MatrixService, checksNetwork: Bool = false) {
         pollTask?.cancel()
         generation += 1
         state = nil
         tracker.reset()
+        self.checksNetwork = checksNetwork
+        if checksNetwork, let latestSnapshot {
+            tracker.setPathIssue(latestSnapshot.issue)
+        } else {
+            tracker.setPathIssue(nil)
+        }
         self.service = service
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -62,8 +75,20 @@ final class MatrixStore {
         }
     }
 
+    /// Applies a path change from the network monitor. Ignored in demo mode.
+    /// When the problem clears, polls again right away instead of waiting out the interval.
+    func updateNetwork(_ snapshot: NetworkPathSnapshot) {
+        latestSnapshot = snapshot
+        guard checksNetwork else { return }
+        let wasBlocked = !tracker.shouldPoll
+        tracker.setPathIssue(snapshot.issue)
+        if wasBlocked, tracker.shouldPoll {
+            Task { await refresh() }
+        }
+    }
+
     func refresh() async {
-        guard let service, !isBusy else { return }
+        guard let service, !isBusy, tracker.shouldPoll else { return }
         let generation = generation
         do {
             let next = try await service.state()
@@ -180,6 +205,22 @@ final class MatrixStore {
             self?.notice = "The matrix is resetting to factory defaults. If it doesn't reconnect, its IP address may have changed."
         }) {
             try await $0.factoryReset()
+        }
+    }
+}
+
+extension NetworkPathSnapshot {
+    /// A fixed path for UI tests (`-ui-testing-network-issue cellular|offline`), so the
+    /// simulator's real network doesn't decide the outcome. Nil in normal launches.
+    static func forLaunch() -> NetworkPathSnapshot? {
+        let args = CommandLine.arguments
+        guard args.contains("-ui-testing"), let index = args.firstIndex(of: "-ui-testing-network-issue"),
+              index + 1 < args.count
+        else { return nil }
+        switch args[index + 1] {
+        case "cellular": return NetworkPathSnapshot(isSatisfied: true, usesCellular: true)
+        case "offline": return NetworkPathSnapshot(isSatisfied: false)
+        default: return nil
         }
     }
 }

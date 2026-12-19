@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// Talks to the matrix's embedded HTTP server directly -- the Swift port of
 /// `matrix_client.py`. See docs/PROTOCOL.md for the wire format.
@@ -97,8 +98,21 @@ public actor MatrixClient: MatrixService {
         } catch let error as MatrixError {
             throw error
         } catch {
+            if let urlError = error as? URLError, let issue = Self.networkIssue(for: urlError) {
+                throw MatrixError(issue.message, isConnectivity: true, networkIssue: issue)
+            }
             throw MatrixError(Self.describe(error, host: host), isConnectivity: true)
         }
+    }
+
+    /// The network cause of a failed request, when it can be named.
+    private static func networkIssue(for error: URLError) -> NetworkIssue? {
+        if #available(iOS 18.0, macOS 15.0, *),
+           let path = error.userInfo["_NSURLErrorNWPathKey"] as? NWPath,
+           path.unsatisfiedReason == .localNetworkDenied {
+            return .localNetworkDenied
+        }
+        return error.code == .notConnectedToInternet ? .offline : nil
     }
 
     private static func isTransient(_ error: URLError) -> Bool {
@@ -120,8 +134,6 @@ public actor MatrixClient: MatrixService {
             return "The matrix at \(host) dropped the connection. It will keep retrying."
         case .cannotConnectToHost, .cannotFindHost:
             return "Can't find a matrix at \(host). Check the address in Settings."
-        case .notConnectedToInternet:
-            return "This device isn't on Wi-Fi. Connect to the same network as the matrix."
         default:
             return "Could not reach matrix at \(host): \(error.localizedDescription)"
         }

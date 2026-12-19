@@ -114,6 +114,17 @@ final class HDMIMatrixUITests: XCTestCase {
         snap("12-holiday-theme")
     }
 
+    /// Demo mode never contacts a device, so a cellular-only path must not block it
+    /// or show a network message.
+    func testDemoModeIgnoresNetworkIssues() {
+        app.terminate()
+        app.launchArguments = ["-ui-testing", "-ui-testing-network-issue", "cellular"]
+        app.launch()
+        XCTAssertTrue(app.buttons["route-1-3"].waitForExistence(timeout: 15), "demo matrix never loaded")
+        XCTAssertFalse(app.staticTexts["This device is using cellular data. Join the Wi-Fi network the matrix is on."].exists)
+        XCTAssertFalse(app.staticTexts["Can't reach the matrix"].exists)
+    }
+
     func testRenameRejectsInvalidNames() {
         app.buttons["output-2-name"].tap()
         let field = app.textFields["rename-field"]

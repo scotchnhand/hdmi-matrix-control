@@ -22,15 +22,28 @@ public struct ConnectionTracker: Equatable, Sendable {
     /// While the device is expected to be offline (rebooting, changing IP),
     /// failed polls keep reporting `.connecting`.
     public private(set) var expectOfflineUntil: ContinuousClock.Instant?
+    /// A network problem the device itself can see (no Wi-Fi, Local Network denied),
+    /// from the path monitor. While set, the app doesn't poll.
+    public private(set) var pathIssue: NetworkIssue?
+    /// The network cause of the most recent failed request, if it had one.
+    private var lastFailureIssue: NetworkIssue?
 
     public init() {}
 
-    /// Called on connect. Keeps `expectOfflineUntil`: after an IP change the app
-    /// reconnects to the new address while the device is still moving.
+    /// The network problem to explain on screen: the path's issue, else the last request's.
+    public var networkIssue: NetworkIssue? { pathIssue ?? lastFailureIssue }
+
+    /// Polling stops while the path reports a problem, so no request goes out to a
+    /// matrix that can't be reached.
+    public var shouldPoll: Bool { pathIssue == nil }
+
+    /// Called on connect. Keeps `expectOfflineUntil` and `pathIssue`: after an IP
+    /// change the app reconnects to the new address while the device is still moving.
     public mutating func reset() {
         connection = .connecting
         consecutiveFailures = 0
         lastError = nil
+        lastFailureIssue = nil
     }
 
     /// A poll or read succeeded.
@@ -38,14 +51,23 @@ public struct ConnectionTracker: Equatable, Sendable {
         connection = .connected
         consecutiveFailures = 0
         lastError = nil
+        lastFailureIssue = nil
         expectOfflineUntil = nil
     }
 
     /// A poll failed. A single slow or dropped response is common with the device's
     /// embedded server, so the connection is only reported lost after several in a row.
     public mutating func recordFailure(_ error: Error, now: ContinuousClock.Instant) {
-        consecutiveFailures += 1
         lastError = error.localizedDescription
+        if let issue = (error as? MatrixError)?.networkIssue {
+            // A known network cause says nothing about the matrix, so it doesn't count
+            // toward "lost". Show the cause instead.
+            lastFailureIssue = issue
+            connection = .connecting
+            return
+        }
+        lastFailureIssue = nil
+        consecutiveFailures += 1
         if let until = expectOfflineUntil, now < until {
             connection = .connecting
         } else if consecutiveFailures >= Self.failuresBeforeLost {
@@ -56,8 +78,22 @@ public struct ConnectionTracker: Equatable, Sendable {
     /// A user action failed. Only connectivity failures change the connection;
     /// a rejected request (such as an invalid name) leaves it alone.
     public mutating func actionFailed(_ error: Error) {
-        if (error as? MatrixError)?.isConnectivity ?? true {
+        if let issue = (error as? MatrixError)?.networkIssue {
+            lastFailureIssue = issue
+            connection = .connecting
+        } else if (error as? MatrixError)?.isConnectivity ?? true {
             connection = .lost(error.localizedDescription)
+        }
+    }
+
+    /// The path monitor reports a problem (`issue`) or clears it (`nil`).
+    public mutating func setPathIssue(_ issue: NetworkIssue?) {
+        pathIssue = issue
+        if let issue {
+            connection = .connecting
+            lastError = issue.message
+        } else {
+            lastError = nil
         }
     }
 

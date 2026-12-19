@@ -1,3 +1,4 @@
+import MatrixKit
 import SwiftUI
 
 @main
@@ -6,6 +7,7 @@ struct HDMIMatrixApp: App {
     @State private var settings = ConnectionSettings.forLaunch()
     @State private var appearance = AppearanceSettings.forLaunch()
     @State private var store = MatrixStore()
+    @State private var network = NetworkMonitor()
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +21,16 @@ struct HDMIMatrixApp: App {
                 .tint(holidayColors?.accent)
                 .task(id: settings.revision) {
                     store.connect(using: settings)
+                }
+                .task {
+                    // UI tests feed a fixed path instead of the real one (see NetworkPathSnapshot.forLaunch).
+                    if let fixed = NetworkPathSnapshot.forLaunch() {
+                        store.updateNetwork(fixed)
+                        return
+                    }
+                    for await snapshot in network.snapshots {
+                        store.updateNetwork(snapshot)
+                    }
                 }
                 // "Auto" follows the calendar: recheck the day whenever the
                 // app comes forward or midnight passes while it's open.
