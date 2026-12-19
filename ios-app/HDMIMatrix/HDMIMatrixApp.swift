@@ -12,7 +12,7 @@ struct HDMIMatrixApp: App {
     var body: some Scene {
         WindowGroup {
             let holidayColors = appearance.holiday.flatMap(HolidayColors.init)
-            Group {
+            ZStack {
                 if settings.ready {
                     ContentView()
                 } else if let error = settings.errorMessage {

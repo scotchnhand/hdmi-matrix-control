@@ -114,6 +114,37 @@ final class SessionTests: XCTestCase {
     }
 
     @MainActor
+    func testCancelledOwnerRejectsRecoveryWhileReadDrains() async throws {
+        let store = MatrixStore()
+        let service = SuspendedService()
+        store.connect(to: service, checksNetwork: true)
+        let owner = Task { await store.poll() }
+        defer { owner.cancel() }
+        addTeardownBlock { await service.gate.resume() }
+        try await service.gate.waitForFirst()
+
+        owner.cancel()
+        store.updateNetwork(.init(isSatisfied: false))
+        store.updateNetwork(.init(isSatisfied: true, usesWiFi: true))
+        XCTAssertNil(store.recoveryTask)
+        await store.recoveryTask?.value
+        let calls = await service.gate.calls
+        XCTAssertEqual(calls, 1)
+        XCTAssertNil(store.state)
+
+        await service.gate.resume()
+        await owner.value
+        XCTAssertNil(store.state)
+        let restarted = Task { await store.poll() }
+        defer { restarted.cancel() }
+        try await eventually { store.state != nil }
+        restarted.cancel()
+        await restarted.value
+        let total = await service.gate.calls
+        XCTAssertEqual(total, 2)
+    }
+
+    @MainActor
     func testPollingStopsAndRestartsOnSameSession() async throws {
         let store = MatrixStore()
         let service = SuspendedService()

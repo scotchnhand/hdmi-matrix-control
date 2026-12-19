@@ -54,7 +54,7 @@ final class MatrixStore {
     private var tracker = ConnectionTracker()
     private var service: (any MatrixService)?
     private var pollTask: Task<Void, Never>?
-    private var recoveryTask: Task<Void, Never>?
+    private(set) var recoveryTask: Task<Void, Never>?
     private var pollRevision = 0
     /// Bumped on every connect, so results from a previous service (still in
     /// flight when the user switched hosts) are dropped instead of applied.
@@ -143,6 +143,10 @@ final class MatrixStore {
             await loop.value
         } onCancel: {
             loop.cancel()
+            Task { @MainActor [weak self] in
+                guard let self, revision == self.pollRevision else { return }
+                self.stopPolling()
+            }
         }
         if revision == pollRevision { stopPolling() }
     }
@@ -165,23 +169,28 @@ final class MatrixStore {
         guard checksNetwork else { return }
         let wasBlocked = !tracker.shouldPoll
         tracker.setPathIssue(snapshot.issue)
-        if wasBlocked, tracker.shouldPoll, pollTask != nil {
+        if wasBlocked, tracker.shouldPoll, let loop = pollTask, !loop.isCancelled {
             let revision = pollRevision
             recoveryTask?.cancel()
             recoveryTask = Task {
-                guard revision == pollRevision else { return }
-                await refresh()
+                guard revision == pollRevision, !loop.isCancelled else { return }
+                await refresh(recoveringFor: loop)
             }
         }
     }
 
     func refresh() async {
+        await refresh(recoveringFor: nil)
+    }
+
+    private func refresh(recoveringFor loop: Task<Void, Never>?) async {
         guard !Task.isCancelled, let service, !isBusy, tracker.shouldPoll,
               read == nil || read?.isCancelled == true else { return }
         let generation = generation
         let revision = actionRevision
         let task = Task {
             try Task.checkCancellation()
+            guard loop?.isCancelled != true else { throw CancellationError() }
             return try await service.state()
         }
         read = task
@@ -192,7 +201,7 @@ final class MatrixStore {
         }
         guard generation == self.generation, read == task else { return }
         read = nil
-        guard !Task.isCancelled, !task.isCancelled, revision == actionRevision else { return }
+        guard !Task.isCancelled, !task.isCancelled, loop?.isCancelled != true, revision == actionRevision else { return }
         switch result {
         case .success(let next):
             applyLive(next)
