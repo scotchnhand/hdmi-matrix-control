@@ -26,6 +26,11 @@ these are welcome — see [DEVELOPMENT.md](DEVELOPMENT.md).
       state cache; direct polling from separate HA/iOS processes remains a
       documented deployment trade-off
 
+### Holiday themes
+
+- [x] Opt-in holiday themes in the web and iOS apps (#88)
+- [x] St. Patrick's Day, Canada Day and Independence Day (#90)
+
 ### iOS app
 
 - [x] Native SwiftUI client ([`ios-app/`](../ios-app/)) talking to the

@@ -195,6 +195,25 @@ test('themes keep the contrast baseline', () => {
   }
 });
 
+// Plain RGB distance; under ~50 reads as the same color at a glance (#89).
+const MIN_STATUS_DISTANCE = 50;
+
+function rgbDistance(a, b) {
+  const [x, y] = [parseInt(a.slice(1), 16), parseInt(b.slice(1), 16)];
+  return Math.hypot(((x >> 16) & 255) - ((y >> 16) & 255), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255));
+}
+
+test('accents stay clear of the status colors', () => {
+  for (const holiday of catalog.holidays) {
+    for (const scheme of ['dark', 'light']) {
+      for (const status of ['--on', '--danger']) {
+        const d = rgbDistance(holiday.palette[scheme].accent, BASE[scheme][status]);
+        assert.ok(d >= MIN_STATUS_DISTANCE, `${holiday.id} ${scheme}: accent is ${d.toFixed(0)} from ${status}, needs ${MIN_STATUS_DISTANCE}`);
+      }
+    }
+  }
+});
+
 test('themeCss covers both schemes and rejects a broken palette', () => {
   const holiday = catalog.holidays[0];
   const css = themes.themeCss(catalog, holiday);

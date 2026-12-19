@@ -58,7 +58,7 @@
       "window": { "before": 10, "after": 0 },
       "palette": {
         "dark": { "accent": "#ff9a3c", "accent-text": "#2b1200", "bg": "#0d0a10", "glow-a": "#ff7a1a", "glow-b": "#8b5cf6" },
-        "light": { "accent": "#923a00", "accent-text": "#ffffff", "bg": "#f6efe8", "glow-a": "#ff7a1a", "glow-b": "#8b5cf6" }
+        "light": { "accent": "#8a3a00", "accent-text": "#ffffff", "bg": "#f6efe8", "glow-a": "#ff7a1a", "glow-b": "#8b5cf6" }
       }
     },
     {
@@ -89,6 +89,38 @@
       "palette": {
         "dark": { "accent": "#ff8fc7", "accent-text": "#3d0a25", "bg": "#110a0e", "glow-a": "#ff4f9a", "glow-b": "#c94bff" },
         "light": { "accent": "#9c1458", "accent-text": "#ffffff", "bg": "#f8eef2", "glow-a": "#ff4f9a", "glow-b": "#c94bff" }
+      }
+    },
+    {
+      "id": "st-patricks",
+      "name": "St. Patrick's Day",
+      "rule": { "type": "fixed", "month": 3, "day": 17 },
+      "window": { "before": 14, "after": 0 },
+      "palette": {
+        "dark": { "accent": "#f2c94c", "accent-text": "#2a2000", "bg": "#07100b", "glow-a": "#1fae5b", "glow-b": "#f2c94c" },
+        "light": { "accent": "#6b5400", "accent-text": "#ffffff", "bg": "#eef5ef", "glow-a": "#1fae5b", "glow-b": "#d4a017" }
+      }
+    },
+    {
+      "id": "canada-day",
+      "name": "Canada Day",
+      "regions": ["CA"],
+      "rule": { "type": "fixed", "month": 7, "day": 1 },
+      "window": { "before": 14, "after": 0 },
+      "palette": {
+        "dark": { "accent": "#f4f4f4", "accent-text": "#1a1a1a", "bg": "#100809", "glow-a": "#e3242b", "glow-b": "#ffffff" },
+        "light": { "accent": "#3a3a3a", "accent-text": "#ffffff", "bg": "#f7eff0", "glow-a": "#e3242b", "glow-b": "#b0b0b0" }
+      }
+    },
+    {
+      "id": "independence-day",
+      "name": "Independence Day",
+      "regions": ["US"],
+      "rule": { "type": "fixed", "month": 7, "day": 4 },
+      "window": { "before": 14, "after": 0 },
+      "palette": {
+        "dark": { "accent": "#8fb8ff", "accent-text": "#0a1a3a", "bg": "#070a14", "glow-a": "#3c6fd8", "glow-b": "#e0313d" },
+        "light": { "accent": "#1d3f8f", "accent-text": "#ffffff", "bg": "#eff2f8", "glow-a": "#3c6fd8", "glow-b": "#e0313d" }
       }
     }
   ],
@@ -146,8 +178,26 @@
       { "date": "2028-02-14", "region": "CA", "expect": "valentines" },
       { "date": "2027-02-15", "region": "US", "expect": null },
 
-      { "date": "2026-07-04", "region": "US", "expect": null },
-      { "date": "2028-02-29", "region": "US", "expect": null }
+      { "date": "2026-07-04", "region": "US", "expect": "independence-day" },
+      { "date": "2028-02-29", "region": "US", "expect": null },
+      { "date": "2027-03-02", "region": "US", "expect": null },
+      { "date": "2027-03-03", "region": "GB", "expect": "st-patricks" },
+      { "date": "2027-03-17", "region": "CA", "expect": "st-patricks" },
+      { "date": "2027-03-18", "region": "US", "expect": null },
+
+      { "date": "2027-06-16", "region": "CA", "expect": null },
+      { "date": "2027-06-17", "region": "CA", "expect": "canada-day" },
+      { "date": "2027-07-01", "region": "CA", "expect": "canada-day" },
+      { "date": "2027-07-02", "region": "CA", "expect": null },
+      { "date": "2027-07-01", "region": "GB", "expect": null },
+
+      { "date": "2027-06-19", "region": "US", "expect": null },
+      { "date": "2027-06-20", "region": "US", "expect": "independence-day" },
+      { "date": "2027-07-01", "region": "US", "expect": "independence-day" },
+      { "date": "2027-07-04", "region": "US", "expect": "independence-day" },
+      { "date": "2027-07-05", "region": "US", "expect": null },
+      { "date": "2027-07-04", "region": "CA", "expect": null },
+      { "date": "2027-07-04", "region": "GB", "expect": null }
     ],
     "upcoming": [
       { "date": "2026-11-15", "region": "US", "expect": "thanksgiving-us" },
@@ -155,8 +205,11 @@
       { "date": "2026-11-27", "region": "US", "expect": "black-friday" },
       { "date": "2026-12-27", "region": "US", "expect": "new-year" },
       { "date": "2027-01-02", "region": "US", "expect": "valentines" },
-      { "date": "2027-02-15", "region": "CA", "expect": "thanksgiving-ca" },
-      { "date": "2027-02-15", "region": "US", "expect": "halloween" }
+      { "date": "2027-02-15", "region": "CA", "expect": "st-patricks" },
+      { "date": "2027-02-15", "region": "US", "expect": "st-patricks" },
+      { "date": "2027-03-18", "region": "US", "expect": "independence-day" },
+      { "date": "2027-03-18", "region": "CA", "expect": "canada-day" },
+      { "date": "2027-03-18", "region": "GB", "expect": "halloween" }
     ],
     "locale_regions": [
       { "locale": "en-US", "expect": "US" },
