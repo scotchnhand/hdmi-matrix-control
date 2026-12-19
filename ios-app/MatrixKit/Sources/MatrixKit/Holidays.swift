@@ -62,8 +62,9 @@ public struct HolidayDate: Equatable, Sendable {
 /// One holiday: when it falls, how long its theme shows, and its colors.
 public struct Holiday: Decodable, Identifiable, Equatable, Sendable {
     /// When the holiday falls. `type` is `fixed` (month/day), `nth-weekday`
-    /// (the n-th `weekday` of `month`, 0 = Sunday) or `offset` (`days`
-    /// after the holiday `from`). Unknown types never match.
+    /// (the n-th `weekday` of `month`, 0 = Sunday), `offset` (`days`
+    /// after the holiday `from`) or `table` (the `YYYY-MM-DD` entries in
+    /// `dates`). Unknown types never match.
     public struct Rule: Decodable, Equatable, Sendable {
         public var type: String
         public var month: Int?
@@ -72,6 +73,7 @@ public struct Holiday: Decodable, Identifiable, Equatable, Sendable {
         public var n: Int?
         public var from: String?
         public var days: Int?
+        public var dates: [String]?
     }
 
     /// Days around the holiday on which its theme shows.
@@ -135,7 +137,8 @@ public struct HolidayCatalog: Decodable, Sendable {
     }
 
     /// The holiday whose window contains `date` for `region`, or nil.
-    /// Earlier entries in the catalog win an overlap.
+    /// A holiday's own day always wins; otherwise the earlier entry in
+    /// the catalog wins an overlap.
     public func activeHoliday(on date: HolidayDate, region: String) -> Holiday? {
         activeHoliday(onDay: date.dayNumber, year: date.year, region: region)
     }
@@ -161,10 +164,13 @@ public struct HolidayCatalog: Decodable, Sendable {
     }
 
     private func activeHoliday(onDay dayNumber: Int, year: Int, region: String) -> Holiday? {
-        holidays.first { holiday in
-            guard holiday.regions?.contains(region) ?? true else { return false }
+        let applicable = holidays.filter { $0.regions?.contains(region) ?? true }
+        if let own = applicable.first(where: { occurrence(of: $0, in: year) == dayNumber }) {
+            return own
+        }
+        return applicable.first { holiday in
             // The neighbouring years cover windows that straddle New Year.
-            return [year - 1, year, year + 1].contains { candidate in
+            [year - 1, year, year + 1].contains { candidate in
                 guard let day = occurrence(of: holiday, in: candidate) else { return false }
                 return dayNumber >= day - holiday.window.before && dayNumber <= day + holiday.window.after
             }
@@ -190,6 +196,16 @@ public struct HolidayCatalog: Decodable, Sendable {
                   let baseDay = occurrence(of: base, in: year, depth: depth + 1)
             else { return nil }
             return baseDay + days
+        case "table":
+            // Entries that don't parse, or that aren't real calendar days,
+            // are skipped (the round-trip rejects e.g. 2026-13-01).
+            for iso in rule.dates ?? [] {
+                guard let date = HolidayDate(iso: iso), date.year == year,
+                      HolidayDate(dayNumber: date.dayNumber) == date
+                else { continue }
+                return date.dayNumber
+            }
+            return nil
         default:
             return nil
         }

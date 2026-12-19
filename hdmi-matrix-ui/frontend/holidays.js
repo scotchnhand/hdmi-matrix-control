@@ -42,6 +42,18 @@
       const shift = (rule.weekday - weekdayOf(first) + 7) % 7;
       return first + shift + (rule.n - 1) * 7;
     }
+    if (rule.type === 'table') {
+      for (const iso of rule.dates || []) {
+        const d = parseDate(iso);
+        if (!d || d.year !== year) continue;
+        const no = dayNumber(d.year, d.month, d.day);
+        const back = new Date(no * DAY_MS);
+        if (back.getUTCFullYear() === d.year && back.getUTCMonth() + 1 === d.month && back.getUTCDate() === d.day) {
+          return no;
+        }
+      }
+      return null;
+    }
     if (rule.type === 'offset' && (depth || 0) < 4) {
       const base = (catalog.holidays || []).find((h) => h.id === rule.from);
       const baseDay = base ? occurrence(catalog, base, year, (depth || 0) + 1) : null;
@@ -67,13 +79,14 @@
   }
 
   // The holiday whose window contains `date` ({year, month, day}) for
-  // `region`, or null. Earlier entries in the catalog win an overlap.
+  // `region`, or null. A holiday's own day always wins; otherwise the
+  // earlier entry in the catalog wins an overlap.
   function activeHoliday(catalog, date, region) {
     const dayNo = dayNumber(date.year, date.month, date.day);
-    for (const holiday of catalog.holidays || []) {
-      if (appliesTo(holiday, region) && isActive(catalog, holiday, dayNo, date.year)) return holiday;
-    }
-    return null;
+    const applicable = (catalog.holidays || []).filter((h) => appliesTo(h, region));
+    const own = applicable.find((h) => occurrence(catalog, h, date.year) === dayNo);
+    if (own) return own;
+    return applicable.find((h) => isActive(catalog, h, dayNo, date.year)) || null;
   }
 
   // The holiday that is on now or comes up next -- the default preview.
