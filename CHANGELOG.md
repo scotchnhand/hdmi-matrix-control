@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.7.0](https://github.com/scotchnhand/hdmi-matrix-control/compare/v1.6.0...v1.7.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** add a cache for the last matrix state ([#112](https://github.com/scotchnhand/hdmi-matrix-control/issues/112)) ([3a3697b](https://github.com/scotchnhand/hdmi-matrix-control/commit/3a3697bcbe3448f7af9c5f3ed03be6837cd81554))
+* **ios:** show cached state and detect missing network while reconnecting ([#117](https://github.com/scotchnhand/hdmi-matrix-control/issues/117)) ([9b3a2c8](https://github.com/scotchnhand/hdmi-matrix-control/commit/9b3a2c854e49d0ee4b8e1599f8495b2ddf3f068d))
+* **themes:** add Diwali theme from a date table ([#115](https://github.com/scotchnhand/hdmi-matrix-control/issues/115)) ([f41c49a](https://github.com/scotchnhand/hdmi-matrix-control/commit/f41c49a9d0cbf209a2564d5197db8f4a74fad53f))
+* **themes:** add St. Patrick's, Canada Day and Independence Day themes ([#114](https://github.com/scotchnhand/hdmi-matrix-control/issues/114)) ([9bc80df](https://github.com/scotchnhand/hdmi-matrix-control/commit/9bc80df682cceb2215ef6b7bd609d50d7d6ea47f))
+* **themes:** support date-table rules and own-day priority ([#113](https://github.com/scotchnhand/hdmi-matrix-control/issues/113)) ([150b114](https://github.com/scotchnhand/hdmi-matrix-control/commit/150b114cc98b266f3671cad234be4ced49e02536))
+
 ## [1.6.0](https://github.com/scotchnhand/hdmi-matrix-control/compare/v1.5.1...v1.6.0) (2026-11-21)
 
 
