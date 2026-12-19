@@ -34,6 +34,11 @@ calls beyond the web app loading its own `holidays.json`.
 | St. Patrick's Day | March 17 | March 3–17 |
 | Canada Day (CA) | July 1 | June 17 – July 1 |
 | Independence Day (US) | July 4 | June 20 – July 4 |
+| Diwali | Lakshmi Puja (date table, 2026–2035) | a week before through Bhai Dooj |
+
+Diwali's date is not a calendar rule. Its dates come from a `table` rule (see
+the rule types below). The table must be extended before its last year; a test
+fails a year ahead.
 
 ## `holidays.json`
 

@@ -52,6 +52,21 @@
       }
     },
     {
+      "id": "diwali",
+      "name": "Diwali",
+      "rule": {
+        "type": "table",
+        "source": "Drik Panchang, New Delhi, Lakshmi Puja date",
+        "as_of": "2026-12-19",
+        "dates": ["2026-11-08", "2027-10-29", "2028-10-17", "2029-11-05", "2030-10-26", "2031-11-14", "2032-11-02", "2033-10-22", "2034-11-10", "2035-10-30"]
+      },
+      "window": { "before": 7, "after": 2 },
+      "palette": {
+        "dark": { "accent": "#ffc14d", "accent-text": "#2b1a00", "bg": "#100a06", "glow-a": "#ff8c1a", "glow-b": "#e0408a" },
+        "light": { "accent": "#7a4a00", "accent-text": "#ffffff", "bg": "#f8f0e6", "glow-a": "#ff8c1a", "glow-b": "#e0408a" }
+      }
+    },
+    {
       "id": "halloween",
       "name": "Halloween",
       "rule": { "type": "fixed", "month": 10, "day": 31 },
@@ -129,7 +144,7 @@
       { "date": "2026-10-20", "region": "US", "expect": null },
       { "date": "2026-10-21", "region": "US", "expect": "halloween" },
       { "date": "2026-10-31", "region": "CA", "expect": "halloween" },
-      { "date": "2026-11-01", "region": "US", "expect": null },
+      { "date": "2026-11-01", "region": "US", "expect": "diwali" },
 
       { "date": "2026-11-22", "region": "US", "expect": null },
       { "date": "2026-11-23", "region": "US", "expect": "thanksgiving-us" },
@@ -184,20 +199,32 @@
       { "date": "2027-03-03", "region": "GB", "expect": "st-patricks" },
       { "date": "2027-03-17", "region": "CA", "expect": "st-patricks" },
       { "date": "2027-03-18", "region": "US", "expect": null },
-
       { "date": "2027-06-16", "region": "CA", "expect": null },
       { "date": "2027-06-17", "region": "CA", "expect": "canada-day" },
       { "date": "2027-07-01", "region": "CA", "expect": "canada-day" },
       { "date": "2027-07-02", "region": "CA", "expect": null },
       { "date": "2027-07-01", "region": "GB", "expect": null },
-
       { "date": "2027-06-19", "region": "US", "expect": null },
       { "date": "2027-06-20", "region": "US", "expect": "independence-day" },
       { "date": "2027-07-01", "region": "US", "expect": "independence-day" },
       { "date": "2027-07-04", "region": "US", "expect": "independence-day" },
       { "date": "2027-07-05", "region": "US", "expect": null },
       { "date": "2027-07-04", "region": "CA", "expect": null },
-      { "date": "2027-07-04", "region": "GB", "expect": null }
+      { "date": "2027-07-04", "region": "GB", "expect": null },
+      { "date": "2026-10-31", "region": "US", "expect": "halloween" },
+      { "date": "2026-11-08", "region": "GB", "expect": "diwali" },
+      { "date": "2026-11-10", "region": "CA", "expect": "diwali" },
+      { "date": "2026-11-11", "region": "US", "expect": null },
+      { "date": "2027-10-21", "region": "US", "expect": "halloween" },
+      { "date": "2027-10-22", "region": "US", "expect": "diwali" },
+      { "date": "2027-10-29", "region": "CA", "expect": "diwali" },
+      { "date": "2027-10-30", "region": "US", "expect": "diwali" },
+      { "date": "2027-10-31", "region": "US", "expect": "halloween" },
+      { "date": "2027-11-01", "region": "US", "expect": null },
+      { "date": "2028-10-09", "region": "CA", "expect": "thanksgiving-ca" },
+      { "date": "2028-10-10", "region": "CA", "expect": "diwali" },
+      { "date": "2028-10-19", "region": "US", "expect": "diwali" },
+      { "date": "2028-10-20", "region": "US", "expect": null }
     ],
     "upcoming": [
       { "date": "2026-11-15", "region": "US", "expect": "thanksgiving-us" },
@@ -209,7 +236,8 @@
       { "date": "2027-02-15", "region": "US", "expect": "st-patricks" },
       { "date": "2027-03-18", "region": "US", "expect": "independence-day" },
       { "date": "2027-03-18", "region": "CA", "expect": "canada-day" },
-      { "date": "2027-03-18", "region": "GB", "expect": "halloween" }
+      { "date": "2027-03-18", "region": "GB", "expect": "halloween" },
+      { "date": "2028-10-01", "region": "US", "expect": "diwali" }
     ],
     "locale_regions": [
       { "locale": "en-US", "expect": "US" },

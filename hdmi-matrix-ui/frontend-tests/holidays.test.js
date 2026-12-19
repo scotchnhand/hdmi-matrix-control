@@ -134,6 +134,15 @@ function baseTokens(selector) {
   return tokens;
 }
 
+test('table-rule holidays have at least a year of dates left', () => {
+  assert.ok(catalog.holidays.some((h) => h.id === 'diwali'), 'diwali is missing from the catalog');
+  for (const holiday of catalog.holidays.filter((h) => h.rule.type === 'table')) {
+    const last = themes.parseDate(holiday.rule.dates.at(-1));
+    const cutoff = new Date(last.year - 1, last.month - 1, last.day);
+    assert.ok(new Date() < cutoff, `${holiday.id}: dates end ${holiday.rule.dates.at(-1)}; extend the table`);
+  }
+});
+
 const BASE = { dark: baseTokens(':root'), light: baseTokens(':root[data-theme="light"]') };
 
 function luminance(hex) {
