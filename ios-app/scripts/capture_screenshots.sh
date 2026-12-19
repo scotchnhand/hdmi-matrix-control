@@ -26,6 +26,7 @@ xcodebuild test \
   -scheme HDMIMatrix \
   -destination "platform=iOS Simulator,name=$DEVICE" \
   -only-testing:HDMIMatrixUITests/HDMIMatrixUITests/testWalkthrough \
+  -only-testing:HDMIMatrixUITests/HDMIMatrixUITests/testHolidayThemeIsOptIn \
   -resultBundlePath "$WORK/run.xcresult" \
   -quiet
 

@@ -52,6 +52,7 @@ these are welcome — see [DEVELOPMENT.md](DEVELOPMENT.md).
       presets (App Intents)
 - [x] Liquid Glass redesign (iOS 26+), with a custom app icon in
       standard / dark / tinted variants
+- [x] Opt-in holiday themes (Device → Appearance), shared holidays.json and fixture tests (#94)
 - [ ] Carry the new routing-diagram icon over to the PWA and HA
       integration for a consistent look
 

@@ -16,8 +16,9 @@ so what you see matches the app.
 7. [Renaming inputs and outputs](#7-renaming-inputs-and-outputs)
 8. [Inputs and EDID](#8-inputs-and-edid)
 9. [The Device tab](#9-the-device-tab)
-10. [Rebooting and factory reset](#10-rebooting-and-factory-reset)
-11. [Connection status and troubleshooting](#11-connection-status-and-troubleshooting)
+10. [Appearance](#10-appearance)
+11. [Rebooting and factory reset](#11-rebooting-and-factory-reset)
+12. [Connection status and troubleshooting](#12-connection-status-and-troubleshooting)
 
 ---
 
@@ -182,7 +183,29 @@ device reports it.
 - **Change device password**: changes the matrix's login. The app
   updates its own saved login to match, so it stays connected.
 
-## 10. Rebooting and factory reset
+## 10. Appearance
+
+Under **Device → Appearance**, **Holiday themes** changes the app's accent
+colors for the season:
+
+- **Off** (the default): the standard look.
+- **Auto**: the app applies a holiday's theme during its window, such as
+  Halloween in late October.
+- **Always**: the theme stays on. Choose one from **Theme** to preview it.
+
+**Region** picks which regional holidays apply (for example, Canada Day for
+Canada). **Automatic** uses your device's region.
+
+Themes change only the accent and background colors. Status colors (on and
+danger) never change, so the app always reads the same when a matrix output
+is on or off.
+
+![The Halloween theme](images/12-holiday-theme.png)
+
+For the full list of holidays and how the windows work, see
+[Holiday themes](../HOLIDAY_THEMES.md).
+
+## 11. Rebooting and factory reset
 
 At the bottom of the Device tab, the **Danger Zone**:
 
@@ -198,7 +221,7 @@ Both ask for confirmation first:
 
 ![Confirming a reboot](images/11-reboot-confirm.png)
 
-## 11. Connection status and troubleshooting
+## 12. Connection status and troubleshooting
 
 | You see | What it means / what to do |
 |---|---|
