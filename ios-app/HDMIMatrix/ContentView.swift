@@ -82,6 +82,14 @@ struct StateGate<Content: View>: View {
             MatrixBackdrop()
             if let state = store.state {
                 content(state)
+                    .disabled(store.isShowingCachedState)
+                    .opacity(store.isShowingCachedState ? 0.55 : 1)
+                    .overlay(alignment: .top) {
+                        if store.isShowingCachedState {
+                            ReconnectingBanner(showingSettings: $showingSettings)
+                                .padding()
+                        }
+                    }
             } else {
                 placeholder
             }
@@ -157,6 +165,41 @@ struct StateGate<Content: View>: View {
 }
 
 /// Lives above the tab bar: connection status at a glance, plus retry.
+/// Explains why the cached state is on screen. It also keeps the reason visible:
+/// the connecting screen that shows `lastError` is hidden once the cache is up.
+struct ReconnectingBanner: View {
+    @Environment(MatrixStore.self) private var store
+    @Binding var showingSettings: Bool
+
+    private var isLost: Bool {
+        if case .lost = store.connection { return true }
+        return false
+    }
+
+    var body: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(isLost ? "Can't reach the matrix" : "Reconnecting…")
+                    .font(.headline)
+                Text("Showing the last known state.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if let error = store.lastError {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if isLost {
+                    Button("Connection Settings") { showingSettings = true }
+                        .buttonStyle(.glass)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("reconnecting-banner")
+    }
+}
+
 struct ConnectionAccessory: View {
     @Environment(MatrixStore.self) private var store
     @Environment(ConnectionSettings.self) private var settings

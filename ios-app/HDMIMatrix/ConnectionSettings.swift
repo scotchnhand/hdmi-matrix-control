@@ -41,8 +41,13 @@ final class ConnectionSettings {
         UserDefaults().removePersistentDomain(forName: suite)
         let defaults = UserDefaults(suiteName: suite)!
         defaults.set(true, forKey: Key.demoMode)
-        return ConnectionSettings(defaults: defaults)
+        let settings = ConnectionSettings(defaults: defaults)
+        settings.simulatesSlowDemo = CommandLine.arguments.contains("-ui-testing-slow-demo")
+        return settings
     }
+
+    /// UI tests only: the demo answers slowly, so a cached state stays on screen long enough to check.
+    var simulatesSlowDemo = false
 
     func save(host: String, username: String, password: String, demoMode: Bool) {
         self.host = MatrixClient.normalizeHost(host) ?? host.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -57,9 +62,10 @@ final class ConnectionSettings {
     }
 
     func makeService() -> any MatrixService {
-        demoMode
-            ? MockMatrixClient()
-            : MatrixClient(host: host, username: username, password: password)
+        if demoMode {
+            return simulatesSlowDemo ? MockMatrixClient(latency: .seconds(6)) : MockMatrixClient()
+        }
+        return MatrixClient(host: host, username: username, password: password)
     }
 }
 

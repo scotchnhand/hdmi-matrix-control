@@ -12,6 +12,16 @@ final class MatrixStore {
     static let pollInterval: Duration = .seconds(3)
 
     private(set) var state: MatrixState?
+    /// True while `state` is the last saved copy, not live data. The UI dims it
+    /// and disables changes until the first live read replaces it.
+    private(set) var isShowingCachedState = false
+    private let cache: MatrixStateCache?
+    /// Which host (or demo mode) the current state belongs to; keys the cache file.
+    private var cacheKey: String?
+
+    init(cache: MatrixStateCache? = nil) {
+        self.cache = cache
+    }
     /// Number of user actions in flight. Polls stand down while any are
     /// pending, since the actions' own results are fresher.
     private(set) var pendingActions = 0
@@ -51,13 +61,21 @@ final class MatrixStore {
     }
 
     func connect(using settings: ConnectionSettings) {
-        connect(to: settings.makeService(), checksNetwork: !settings.demoMode)
+        connect(
+            to: settings.makeService(),
+            cacheKey: MatrixStateCache.key(host: settings.host, demoMode: settings.demoMode),
+            checksNetwork: !settings.demoMode
+        )
     }
 
-    func connect(to service: any MatrixService, checksNetwork: Bool = false) {
+    /// `cacheKey` names the host (or demo mode) this service talks to. If the cache
+    /// has a matching copy, it shows at once, dimmed, until live data arrives.
+    func connect(to service: any MatrixService, cacheKey: String? = nil, checksNetwork: Bool = false) {
         pollTask?.cancel()
         generation += 1
-        state = nil
+        self.cacheKey = cacheKey
+        state = cacheKey.flatMap { cache?.load(key: $0) }
+        isShowingCachedState = state != nil
         tracker.reset()
         self.checksNetwork = checksNetwork
         if checksNetwork, let latestSnapshot {
@@ -72,6 +90,17 @@ final class MatrixStore {
                 await self.refresh()
                 try? await Task.sleep(for: Self.pollInterval)
             }
+        }
+    }
+
+    /// Stores live data as the current state, and saves it when it's new or replaces a
+    /// cached copy. The save is what lets a relaunch show this matrix's last state.
+    private func applyLive(_ next: MatrixState) {
+        let changed = next != state || isShowingCachedState
+        state = next
+        isShowingCachedState = false
+        if changed, let cacheKey {
+            cache?.save(next, key: cacheKey)
         }
     }
 
@@ -93,7 +122,7 @@ final class MatrixStore {
         do {
             let next = try await service.state()
             guard generation == self.generation, !isBusy else { return }
-            state = next
+            applyLive(next)
             tracker.recordSuccess()
         } catch {
             guard generation == self.generation else { return }
@@ -118,7 +147,8 @@ final class MatrixStore {
         onSuccess: (() -> Void)? = nil,
         _ action: @escaping (any MatrixService) async throws -> Void
     ) {
-        guard let service else { return }
+        // Backstop for the disabled controls: nothing changes while the state is cached.
+        guard let service, !isShowingCachedState else { return }
         let generation = generation
         let snapshot = state
         if let optimistic, state != nil { optimistic(&state!) }
@@ -138,7 +168,7 @@ final class MatrixStore {
                 // but only from the last action in flight, so an earlier
                 // action's read can't clobber a later optimistic update.
                 if pendingActions == 1 {
-                    state = try await service.state()
+                    applyLive(try await service.state())
                     tracker.recordSuccess()
                 }
             } catch {
@@ -206,6 +236,27 @@ final class MatrixStore {
         }) {
             try await $0.factoryReset()
         }
+    }
+}
+
+extension MatrixStateCache {
+    /// The app's cache file. UI tests use a throwaway file in the temp directory, cleared
+    /// at launch, and seeded with a cached state when `-ui-testing-cached-state` is passed.
+    static func forLaunch() -> MatrixStateCache {
+        guard CommandLine.arguments.contains("-ui-testing") else {
+            let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            return MatrixStateCache(fileURL: caches.appendingPathComponent("HDMIMatrix/last-state.json"))
+        }
+        let cache = MatrixStateCache(
+            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("HDMIMatrix.UITests.last-state.json")
+        )
+        cache.clear()
+        if CommandLine.arguments.contains("-ui-testing-cached-state") {
+            var seeded = MockMatrixClient.initialState()
+            seeded.outputs[0].name = "Cached_TV"
+            cache.save(seeded, key: MatrixStateCache.key(host: "", demoMode: true))
+        }
+        return cache
     }
 }
 

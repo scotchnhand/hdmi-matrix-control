@@ -44,7 +44,7 @@ these are welcome — see [DEVELOPMENT.md](DEVELOPMENT.md).
       lost" only after 3 failed polls, one read retry, fast first-contact
       failure, and plain-language errors on the connecting screen
       ([design](superpowers/specs/2026-10-31-ios-connection-resilience-design.md))
-- [ ] Show the last known state while reconnecting (#95)
+- [x] Show the last known state while reconnecting (#95)
 - [x] Detect missing Wi-Fi or Local Network permission before contacting
       the matrix (#96)
 - [ ] Bonjour discovery of the matrix instead of typing its host

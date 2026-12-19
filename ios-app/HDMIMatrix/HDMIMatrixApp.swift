@@ -6,7 +6,7 @@ struct HDMIMatrixApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var settings = ConnectionSettings.forLaunch()
     @State private var appearance = AppearanceSettings.forLaunch()
-    @State private var store = MatrixStore()
+    @State private var store = MatrixStore(cache: .forLaunch())
     @State private var network = NetworkMonitor()
 
     var body: some Scene {

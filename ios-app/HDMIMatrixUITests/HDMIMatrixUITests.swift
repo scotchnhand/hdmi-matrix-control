@@ -125,6 +125,23 @@ final class HDMIMatrixUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Can't reach the matrix"].exists)
     }
 
+    func testCachedStateShowsWhileReconnecting() {
+        app.terminate()
+        app.launchArguments = ["-ui-testing", "-ui-testing-cached-state", "-ui-testing-slow-demo"]
+        app.launch()
+        // The cached copy shows at once, dimmed and read-only.
+        XCTAssertTrue(app.staticTexts["Reconnecting…"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Showing the last known state."].exists)
+        expectLabel(app.buttons["output-1-name"], contains: "Cached_TV")
+        XCTAssertFalse(app.buttons["route-1-2"].isEnabled)
+        // Live data replaces it and re-enables the controls.
+        let gone = expectation(for: NSPredicate(format: "exists == false"),
+                               evaluatedWith: app.staticTexts["Reconnecting…"])
+        wait(for: [gone], timeout: 15)
+        expectLabel(app.buttons["output-1-name"], contains: "Left")
+        XCTAssertTrue(app.buttons["route-1-2"].isEnabled)
+    }
+
     func testRenameRejectsInvalidNames() {
         app.buttons["output-2-name"].tap()
         let field = app.textFields["rename-field"]
