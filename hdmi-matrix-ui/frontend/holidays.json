@@ -58,7 +58,7 @@
       "window": { "before": 10, "after": 0 },
       "palette": {
         "dark": { "accent": "#ff9a3c", "accent-text": "#2b1200", "bg": "#0d0a10", "glow-a": "#ff7a1a", "glow-b": "#8b5cf6" },
-        "light": { "accent": "#923a00", "accent-text": "#ffffff", "bg": "#f6efe8", "glow-a": "#ff7a1a", "glow-b": "#8b5cf6" }
+        "light": { "accent": "#8a3a00", "accent-text": "#ffffff", "bg": "#f6efe8", "glow-a": "#ff7a1a", "glow-b": "#8b5cf6" }
       }
     },
     {
