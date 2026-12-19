@@ -30,6 +30,7 @@ these are welcome — see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 - [x] Opt-in holiday themes in the web and iOS apps (#88)
 - [x] St. Patrick's Day, Canada Day and Independence Day (#90)
+- [x] Diwali, from a published date table (#92)
 
 ### iOS app
 
