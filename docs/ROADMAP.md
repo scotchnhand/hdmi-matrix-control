@@ -44,14 +44,15 @@ these are welcome — see [DEVELOPMENT.md](DEVELOPMENT.md).
       lost" only after 3 failed polls, one read retry, fast first-contact
       failure, and plain-language errors on the connecting screen
       ([design](superpowers/specs/2026-10-31-ios-connection-resilience-design.md))
-- [ ] Show the last known state while reconnecting (#95)
-- [ ] Detect missing Wi-Fi or Local Network permission before contacting
+- [x] Show the last known state while reconnecting (#95)
+- [x] Detect missing Wi-Fi or Local Network permission before contacting
       the matrix (#96)
 - [ ] Bonjour discovery of the matrix instead of typing its host
 - [ ] Home Screen widget / Control Center control for one-tap routing
       presets (App Intents)
 - [x] Liquid Glass redesign (iOS 26+), with a custom app icon in
       standard / dark / tinted variants
+- [x] Opt-in holiday themes (Device → Appearance), shared holidays.json and fixture tests (#94)
 - [ ] Carry the new routing-diagram icon over to the PWA and HA
       integration for a consistent look
 

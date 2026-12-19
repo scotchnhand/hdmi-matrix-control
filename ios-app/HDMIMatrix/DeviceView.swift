@@ -143,6 +143,7 @@ struct DeviceView: View {
             }
             .keyboardType(.decimalPad)
             .autocorrectionDisabled()
+            .disabled(store.isShowingCachedState)
 
             Section {
                 LabeledContent("Username") {
@@ -179,11 +180,13 @@ struct DeviceView: View {
             } footer: {
                 Text("5–15 letters, numbers, or underscores. The app updates its own saved login to match.")
             }
+            .disabled(store.isShowingCachedState)
 
             Section("Danger Zone") {
                 Button("Reboot matrix", role: .destructive) { confirming = .reboot }
                 Button("Factory reset", role: .destructive) { confirming = .factoryReset }
             }
+            .disabled(store.isShowingCachedState)
         }
         .scrollContentBackground(.hidden)
         .background { MatrixBackdrop() }

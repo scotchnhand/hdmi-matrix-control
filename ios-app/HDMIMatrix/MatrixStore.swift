@@ -7,18 +7,21 @@ import Observation
 @MainActor
 @Observable
 final class MatrixStore {
-    enum Connection: Equatable {
-        case connecting
-        case connected
-        case lost(String)
-    }
+    typealias Connection = ConnectionTracker.Connection
 
     static let pollInterval: Duration = .seconds(3)
-    /// Consecutive failed polls before the UI reports "Connection lost".
-    static let failuresBeforeLost = 3
 
     private(set) var state: MatrixState?
-    private(set) var connection: Connection = .connecting
+    /// True while `state` is the last saved copy, not live data. The UI dims it
+    /// and disables changes until the first live read replaces it.
+    private(set) var isShowingCachedState = false
+    private let cache: MatrixStateCache?
+    /// Which host (or demo mode) the current state belongs to; keys the cache file.
+    private var cacheKey: String?
+
+    init(cache: MatrixStateCache? = nil) {
+        self.cache = cache
+    }
     /// Number of user actions in flight. Polls stand down while any are
     /// pending, since the actions' own results are fresher.
     private(set) var pendingActions = 0
@@ -26,19 +29,27 @@ final class MatrixStore {
     /// A non-error heads-up, e.g. "the matrix is restarting".
     var notice: String?
 
+    /// Reachability rules live in MatrixKit; the store feeds it results.
+    private var tracker = ConnectionTracker()
     private var service: (any MatrixService)?
     private var pollTask: Task<Void, Never>?
     /// Bumped on every connect, so results from a previous service (still in
     /// flight when the user switched hosts) are dropped instead of applied.
     private var generation = 0
-    /// While the device is expected to be offline (rebooting, changing IP),
-    /// failed polls show "Connecting…" instead of "Connection lost".
-    private var expectOfflineUntil: ContinuousClock.Instant?
-    /// Failed polls in a row; reset by any successful read.
-    private(set) var consecutiveFailures = 0
+
+    var connection: Connection { tracker.connection }
+    /// Failed polls in a row; the UI shows the retry count from this.
+    var consecutiveFailures: Int { tracker.consecutiveFailures }
     /// The most recent poll error while still retrying, so the connecting
     /// screen can explain the delay. Cleared by a successful read.
-    private(set) var lastError: String?
+    var lastError: String? { tracker.lastError }
+    /// The network problem to explain on screen (no Wi-Fi, Local Network denied), if any.
+    var networkIssue: NetworkIssue? { tracker.networkIssue }
+
+    /// Whether the path monitor applies: off in demo mode, which never contacts a device.
+    private var checksNetwork = false
+    /// The last path snapshot, kept so a connect can apply it even if it arrived first.
+    private var latestSnapshot: NetworkPathSnapshot?
 
     var isBusy: Bool { pendingActions > 0 }
 
@@ -50,18 +61,28 @@ final class MatrixStore {
     }
 
     func connect(using settings: ConnectionSettings) {
-        connect(to: settings.makeService())
+        connect(
+            to: settings.makeService(),
+            cacheKey: MatrixStateCache.key(host: settings.host, demoMode: settings.demoMode),
+            checksNetwork: !settings.demoMode
+        )
     }
 
-    func connect(to service: any MatrixService) {
+    /// `cacheKey` names the host (or demo mode) this service talks to. If the cache
+    /// has a matching copy, it shows at once, dimmed, until live data arrives.
+    func connect(to service: any MatrixService, cacheKey: String? = nil, checksNetwork: Bool = false) {
         pollTask?.cancel()
         generation += 1
-        state = nil
-        consecutiveFailures = 0
-        lastError = nil
-        connection = .connecting
-        // expectOfflineUntil deliberately survives a reconnect: after an IP
-        // change we reconnect to the new address while the device moves.
+        self.cacheKey = cacheKey
+        state = cacheKey.flatMap { cache?.load(key: $0) }
+        isShowingCachedState = state != nil
+        tracker.reset()
+        self.checksNetwork = checksNetwork
+        if checksNetwork, let latestSnapshot {
+            tracker.setPathIssue(latestSnapshot.issue)
+        } else {
+            tracker.setPathIssue(nil)
+        }
         self.service = service
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -72,29 +93,42 @@ final class MatrixStore {
         }
     }
 
+    /// Stores live data as the current state, and saves it when it's new or replaces a
+    /// cached copy. The save is what lets a relaunch show this matrix's last state.
+    private func applyLive(_ next: MatrixState) {
+        let changed = next != state || isShowingCachedState
+        state = next
+        isShowingCachedState = false
+        if changed, let cacheKey {
+            cache?.save(next, key: cacheKey)
+        }
+    }
+
+    /// Applies a path change from the network monitor. Ignored in demo mode.
+    /// When the problem clears, polls again right away instead of waiting out the interval.
+    func updateNetwork(_ snapshot: NetworkPathSnapshot) {
+        latestSnapshot = snapshot
+        guard checksNetwork else { return }
+        let wasBlocked = !tracker.shouldPoll
+        tracker.setPathIssue(snapshot.issue)
+        if wasBlocked, tracker.shouldPoll {
+            Task { await refresh() }
+        }
+    }
+
     func refresh() async {
-        guard let service, !isBusy else { return }
+        guard let service, !isBusy, tracker.shouldPoll else { return }
         let generation = generation
         do {
             let next = try await service.state()
             guard generation == self.generation, !isBusy else { return }
-            state = next
-            connection = .connected
-            consecutiveFailures = 0
-            lastError = nil
-            expectOfflineUntil = nil
+            applyLive(next)
+            tracker.recordSuccess()
         } catch {
             guard generation == self.generation else { return }
-            consecutiveFailures += 1
-            lastError = error.localizedDescription
-            if let until = expectOfflineUntil, ContinuousClock.now < until {
-                connection = .connecting
-            } else if consecutiveFailures >= Self.failuresBeforeLost {
-                // A single slow or dropped response is common with the
-                // device's embedded server; only report a loss once it
-                // persists, and keep showing the last known state until then.
-                connection = .lost(error.localizedDescription)
-            }
+            // Failures are counted in the tracker; the last known state stays
+            // on screen until the connection is reported lost.
+            tracker.recordFailure(error, now: .now)
         }
     }
 
@@ -113,7 +147,8 @@ final class MatrixStore {
         onSuccess: (() -> Void)? = nil,
         _ action: @escaping (any MatrixService) async throws -> Void
     ) {
-        guard let service else { return }
+        // Backstop for the disabled controls: nothing changes while the state is cached.
+        guard let service, !isShowingCachedState else { return }
         let generation = generation
         let snapshot = state
         if let optimistic, state != nil { optimistic(&state!) }
@@ -126,24 +161,21 @@ final class MatrixStore {
                 guard generation == self.generation else { return }
                 onSuccess?()
                 if let expectOffline {
-                    expectOfflineUntil = .now + expectOffline
-                    connection = .connecting
+                    tracker.expectOffline(for: expectOffline, now: .now)
                     return
                 }
                 // Mirror the web API, where every POST returns fresh state --
                 // but only from the last action in flight, so an earlier
                 // action's read can't clobber a later optimistic update.
                 if pendingActions == 1 {
-                    state = try await service.state()
-                    connection = .connected
+                    applyLive(try await service.state())
+                    tracker.recordSuccess()
                 }
             } catch {
                 guard generation == self.generation else { return }
                 errorMessage = error.localizedDescription
                 if pendingActions == 1 { state = snapshot }
-                if (error as? MatrixError)?.isConnectivity ?? true {
-                    connection = .lost(error.localizedDescription)
-                }
+                tracker.actionFailed(error)
             }
         }
     }
@@ -203,6 +235,43 @@ final class MatrixStore {
             self?.notice = "The matrix is resetting to factory defaults. If it doesn't reconnect, its IP address may have changed."
         }) {
             try await $0.factoryReset()
+        }
+    }
+}
+
+extension MatrixStateCache {
+    /// The app's cache file. UI tests use a throwaway file in the temp directory, cleared
+    /// at launch, and seeded with a cached state when `-ui-testing-cached-state` is passed.
+    static func forLaunch() -> MatrixStateCache {
+        guard CommandLine.arguments.contains("-ui-testing") else {
+            let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            return MatrixStateCache(fileURL: caches.appendingPathComponent("HDMIMatrix/last-state.json"))
+        }
+        let cache = MatrixStateCache(
+            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("HDMIMatrix.UITests.last-state.json")
+        )
+        cache.clear()
+        if CommandLine.arguments.contains("-ui-testing-cached-state") {
+            var seeded = MockMatrixClient.initialState()
+            seeded.outputs[0].name = "Cached_TV"
+            cache.save(seeded, key: MatrixStateCache.key(host: "", demoMode: true))
+        }
+        return cache
+    }
+}
+
+extension NetworkPathSnapshot {
+    /// A fixed path for UI tests (`-ui-testing-network-issue cellular|offline`), so the
+    /// simulator's real network doesn't decide the outcome. Nil in normal launches.
+    static func forLaunch() -> NetworkPathSnapshot? {
+        let args = CommandLine.arguments
+        guard args.contains("-ui-testing"), let index = args.firstIndex(of: "-ui-testing-network-issue"),
+              index + 1 < args.count
+        else { return nil }
+        switch args[index + 1] {
+        case "cellular": return NetworkPathSnapshot(isSatisfied: true, usesCellular: true)
+        case "offline": return NetworkPathSnapshot(isSatisfied: false)
+        default: return nil
         }
     }
 }
