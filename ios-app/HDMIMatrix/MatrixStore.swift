@@ -2,6 +2,13 @@ import Foundation
 import MatrixKit
 import Observation
 
+protocol StateCaching: Actor {
+    func load(key: String) async -> MatrixState?
+    func save(_ state: MatrixState, key: String) async
+}
+
+extension DiskStateCache: StateCaching {}
+
 /// Owns the current state, polls the device, and runs user actions --
 /// the native equivalent of the web app's `app.js`.
 @MainActor
@@ -15,16 +22,30 @@ final class MatrixStore {
     /// True while `state` is the last saved copy, not live data. The UI dims it
     /// and disables changes until the first live read replaces it.
     private(set) var isShowingCachedState = false
-    private let cache: MatrixStateCache?
+    private let cache: (any StateCaching)?
+    @ObservationIgnored private(set) var cacheTask: Task<Void, Never>?
+
+    /// Actor jobs alone need not run FIFO. Keep a single chain across
+    /// reconnects so a mismatched load cannot delete a newer write.
+    private func enqueue(_ operation: @escaping @MainActor () async -> Void) {
+        cacheTask = Task { [previous = cacheTask] in
+            await previous?.value
+            await operation()
+        }
+    }
+
     /// Which host (or demo mode) the current state belongs to; keys the cache file.
     private var cacheKey: String?
 
-    init(cache: MatrixStateCache? = nil) {
+    init(cache: (any StateCaching)? = nil) {
         self.cache = cache
     }
     /// Number of user actions in flight. Polls stand down while any are
     /// pending, since the actions' own results are fresher.
-    private(set) var pendingActions = 0
+    var pendingActions: Int { actions.count }
+    private var actions: [UUID: Task<Void, Never>] = [:]
+    private var actionRevision = 0
+    private var read: Task<MatrixState, Error>?
     var errorMessage: String?
     /// A non-error heads-up, e.g. "the matrix is restarting".
     var notice: String?
@@ -33,9 +54,11 @@ final class MatrixStore {
     private var tracker = ConnectionTracker()
     private var service: (any MatrixService)?
     private var pollTask: Task<Void, Never>?
+    private(set) var recoveryTask: Task<Void, Never>?
+    private var pollRevision = 0
     /// Bumped on every connect, so results from a previous service (still in
     /// flight when the user switched hosts) are dropped instead of applied.
-    private var generation = 0
+    private(set) var generation = 0
 
     var connection: Connection { tracker.connection }
     /// Failed polls in a row; the UI shows the retry count from this.
@@ -57,25 +80,33 @@ final class MatrixStore {
     static func preview() -> MatrixStore {
         let store = MatrixStore()
         store.connect(to: MockMatrixClient(latency: .zero))
+        Task { await store.refresh() }
         return store
-    }
-
-    func connect(using settings: ConnectionSettings) {
-        connect(
-            to: settings.makeService(),
-            cacheKey: MatrixStateCache.key(host: settings.host, demoMode: settings.demoMode),
-            checksNetwork: !settings.demoMode
-        )
     }
 
     /// `cacheKey` names the host (or demo mode) this service talks to. If the cache
     /// has a matching copy, it shows at once, dimmed, until live data arrives.
     func connect(to service: any MatrixService, cacheKey: String? = nil, checksNetwork: Bool = false) {
-        pollTask?.cancel()
+        stopPolling()
+        read?.cancel()
+        read = nil
+        for action in actions.values { action.cancel() }
+        actions.removeAll()
+        errorMessage = nil
+        notice = nil
         generation += 1
         self.cacheKey = cacheKey
-        state = cacheKey.flatMap { cache?.load(key: $0) }
-        isShowingCachedState = state != nil
+        state = nil
+        isShowingCachedState = false
+        if let cache, let cacheKey {
+            enqueue { [weak self, generation] in
+                guard self?.generation == generation,
+                      let cached = await cache.load(key: cacheKey),
+                      let self, self.generation == generation, self.state == nil else { return }
+                self.state = cached
+                self.isShowingCachedState = true
+            }
+        }
         tracker.reset()
         self.checksNetwork = checksNetwork
         if checksNetwork, let latestSnapshot {
@@ -84,13 +115,40 @@ final class MatrixStore {
             tracker.setPathIssue(nil)
         }
         self.service = service
-        pollTask = Task { [weak self] in
+    }
+
+    func stopPolling() {
+        pollRevision += 1
+        pollTask?.cancel()
+        pollTask = nil
+        recoveryTask?.cancel()
+        recoveryTask = nil
+    }
+
+    /// SwiftUI owns the lifetime. A replacement can start before the old
+    /// task finishes unwinding, so only the current loop can clear its slot.
+    func poll() async {
+        guard !Task.isCancelled, service != nil else { return }
+        stopPolling()
+        let revision = pollRevision
+        let loop = Task {
             while !Task.isCancelled {
-                guard let self else { return }
-                await self.refresh()
+                await refresh()
+                if Task.isCancelled { break }
                 try? await Task.sleep(for: Self.pollInterval)
             }
         }
+        pollTask = loop
+        await withTaskCancellationHandler {
+            await loop.value
+        } onCancel: {
+            loop.cancel()
+            Task { @MainActor [weak self] in
+                guard let self, revision == self.pollRevision else { return }
+                self.stopPolling()
+            }
+        }
+        if revision == pollRevision { stopPolling() }
     }
 
     /// Stores live data as the current state, and saves it when it's new or replaces a
@@ -99,8 +157,8 @@ final class MatrixStore {
         let changed = next != state || isShowingCachedState
         state = next
         isShowingCachedState = false
-        if changed, let cacheKey {
-            cache?.save(next, key: cacheKey)
+        if changed, let cache, let cacheKey {
+            enqueue { await cache.save(next, key: cacheKey) }
         }
     }
 
@@ -111,24 +169,45 @@ final class MatrixStore {
         guard checksNetwork else { return }
         let wasBlocked = !tracker.shouldPoll
         tracker.setPathIssue(snapshot.issue)
-        if wasBlocked, tracker.shouldPoll {
-            Task { await refresh() }
+        if wasBlocked, tracker.shouldPoll, let loop = pollTask, !loop.isCancelled {
+            let revision = pollRevision
+            recoveryTask?.cancel()
+            recoveryTask = Task {
+                guard revision == pollRevision, !loop.isCancelled else { return }
+                await refresh(recoveringFor: loop)
+            }
         }
     }
 
     func refresh() async {
-        guard let service, !isBusy, tracker.shouldPoll else { return }
+        await refresh(recoveringFor: nil)
+    }
+
+    private func refresh(recoveringFor loop: Task<Void, Never>?) async {
+        guard !Task.isCancelled, let service, !isBusy, tracker.shouldPoll,
+              read == nil || read?.isCancelled == true else { return }
         let generation = generation
-        do {
-            let next = try await service.state()
-            guard generation == self.generation, !isBusy else { return }
+        let revision = actionRevision
+        let task = Task {
+            try Task.checkCancellation()
+            guard loop?.isCancelled != true else { throw CancellationError() }
+            return try await service.state()
+        }
+        read = task
+        let result = await withTaskCancellationHandler {
+            await task.result
+        } onCancel: {
+            task.cancel()
+        }
+        guard generation == self.generation, read == task else { return }
+        read = nil
+        guard !Task.isCancelled, !task.isCancelled, loop?.isCancelled != true, revision == actionRevision else { return }
+        switch result {
+        case .success(let next):
             applyLive(next)
             tracker.recordSuccess()
-        } catch {
-            guard generation == self.generation else { return }
-            // Failures are counted in the tracker; the last known state stays
-            // on screen until the connection is reported lost.
-            tracker.recordFailure(error, now: .now)
+        case .failure(let error):
+            if !(error is CancellationError) { tracker.recordFailure(error, now: .now) }
         }
     }
 
@@ -140,26 +219,36 @@ final class MatrixStore {
     ///   - expectOffline: the command takes the device offline (reboot, IP
     ///     change); skip the follow-up read and treat failed polls for this
     ///     long as "Connecting…".
-    ///   - onSuccess: runs on the main actor after the command succeeds.
+    ///   - onSuccess: return false to skip follow-up work against this service.
+    ///   - onFinish: releases any reservation even if the task was cancelled.
+    @discardableResult
     func perform(
         optimistic: ((inout MatrixState) -> Void)? = nil,
         expectOffline: Duration? = nil,
-        onSuccess: (() -> Void)? = nil,
+        onSuccess: (@MainActor () async -> Bool)? = nil,
+        onFinish: (@MainActor () -> Void)? = nil,
         _ action: @escaping (any MatrixService) async throws -> Void
-    ) {
+    ) -> Task<Void, Never>? {
         // Backstop for the disabled controls: nothing changes while the state is cached.
-        guard let service, !isShowingCachedState else { return }
+        guard let service, !isShowingCachedState else { return nil }
         let generation = generation
         let snapshot = state
         if let optimistic, state != nil { optimistic(&state!) }
 
-        Task {
-            pendingActions += 1
-            defer { pendingActions -= 1 }
+        actionRevision += 1
+        let id = UUID()
+        let task = Task {
+            defer {
+                if generation == self.generation { actions[id] = nil }
+                onFinish?()
+            }
+            guard !Task.isCancelled else { return }
+            var followUpRevision: Int?
             do {
                 try await action(service)
+                guard !Task.isCancelled, generation == self.generation else { return }
+                if let onSuccess, await !onSuccess() { return }
                 guard generation == self.generation else { return }
-                onSuccess?()
                 if let expectOffline {
                     tracker.expectOffline(for: expectOffline, now: .now)
                     return
@@ -168,16 +257,23 @@ final class MatrixStore {
                 // but only from the last action in flight, so an earlier
                 // action's read can't clobber a later optimistic update.
                 if pendingActions == 1 {
-                    applyLive(try await service.state())
+                    followUpRevision = actionRevision
+                    let next = try await service.state()
+                    guard !Task.isCancelled, generation == self.generation,
+                          followUpRevision == actionRevision else { return }
+                    applyLive(next)
                     tracker.recordSuccess()
                 }
             } catch {
-                guard generation == self.generation else { return }
+                guard !Task.isCancelled, generation == self.generation else { return }
+                if let followUpRevision, followUpRevision != actionRevision { return }
                 errorMessage = error.localizedDescription
                 if pendingActions == 1 { state = snapshot }
                 tracker.actionFailed(error)
             }
         }
+        actions[id] = task
+        return task
     }
 
     // MARK: - Actions
@@ -225,6 +321,7 @@ final class MatrixStore {
     func reboot() {
         perform(expectOffline: .seconds(30), onSuccess: { [weak self] in
             self?.notice = "The matrix is restarting. It'll reconnect in about 15 seconds."
+            return true
         }) {
             try await $0.reboot()
         }
@@ -233,6 +330,7 @@ final class MatrixStore {
     func factoryReset() {
         perform(expectOffline: .seconds(30), onSuccess: { [weak self] in
             self?.notice = "The matrix is resetting to factory defaults. If it doesn't reconnect, its IP address may have changed."
+            return true
         }) {
             try await $0.factoryReset()
         }

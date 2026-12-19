@@ -80,6 +80,7 @@ struct DeviceView: View {
                 }
                 .tint(.primary)
                 .accessibilityIdentifier("connection-row")
+                .disabled(settings.saving)
             } header: {
                 Text("Connection")
             }
@@ -135,7 +136,7 @@ struct DeviceView: View {
                         .multilineTextAlignment(.trailing)
                 }
                 Button("Apply network settings") { confirming = .network }
-                    .disabled(!networkValid)
+                    .disabled(!networkValid || settings.saving)
             } header: {
                 Text("Network")
             } footer: {
@@ -162,19 +163,13 @@ struct DeviceView: View {
                 }
                 Button("Change password") {
                     let (u, p) = (user, newPassword)
-                    store.perform(onSuccess: {
-                        // Keep the app's own login in step, or the next
-                        // re-login (e.g. after a reboot) would fail.
-                        if !settings.demoMode {
-                            settings.save(host: settings.host, username: u, password: p, demoMode: false)
-                        }
-                    }) {
+                    settings.changeDevice(using: store, username: u, password: p) {
                         try await $0.setCredentials(user: u, password: p)
                     }
                     newPassword = ""
                     confirmPassword = ""
                 }
-                .disabled(!passwordValid)
+                .disabled(!passwordValid || settings.saving)
             } header: {
                 Text("Change device password")
             } footer: {
@@ -240,12 +235,7 @@ struct DeviceView: View {
         switch action {
         case .network:
             let (i, m, g) = (ip, mask, gateway)
-            store.perform(expectOffline: .seconds(30), onSuccess: {
-                // Follow the matrix to its new address.
-                if !settings.demoMode {
-                    settings.save(host: i, username: settings.username, password: settings.password, demoMode: false)
-                }
-            }) {
+            settings.changeDevice(using: store, host: i, expectOffline: .seconds(30)) {
                 try await $0.setNetwork(ip: i, mask: m, gateway: g)
             }
         case .reboot:

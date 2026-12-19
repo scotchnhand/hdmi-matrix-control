@@ -46,7 +46,10 @@ swift ios-app/scripts/generate_icons.swift
 Open `HDMIMatrix.xcodeproj` in Xcode 26+ and run on a simulator or device.
 The app starts in **demo mode** (a simulated matrix); open the **Device** tab →
 the connection row, switch demo mode off, and enter your matrix's host (`matrix.local`
-or its IP) and login. The password is stored in the Keychain.
+or its IP) and login. The password is stored in the Keychain. Credentials load
+asynchronously before the app connects. Saving connection settings waits for
+Keychain persistence; if it fails, the settings sheet stays open with an error
+and the existing connection settings remain active.
 
 On a real device iOS will ask for **Local Network** permission the first
 time — allow it, or the app can't reach the matrix.
@@ -84,5 +87,9 @@ an `ios-ui-screenshots` artifact.
 
 Routing, output power, port renaming, EDID presets, ARC / audio
 extraction, device info, network settings, password change, reboot, and
-factory reset. State polls every 3 seconds, and every action re-reads the
-device state afterwards, like the web API does.
+factory reset. State polls every 3 seconds while the app is active, and every
+action re-reads the device state afterwards, like the web API does. Polling
+stops when the app leaves the foreground; stale work from a previous connection
+cannot update the current session. Cache reads and writes run away from the
+main actor. Requests to the same host share a serial queue even across client
+replacement; distinct DNS aliases are treated as different endpoints.

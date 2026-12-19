@@ -82,7 +82,12 @@ On a real phone, iOS asks once whether the app can find devices on your
 If you chose Don't Allow by mistake, turn it back on in **Settings →
 Privacy & Security → Local Network → HDMI Matrix**.
 
-The password is stored in the iOS Keychain, not in plain settings.
+The password is stored in the iOS Keychain, not in plain settings. Save waits
+for Keychain to finish. If it fails, the sheet stays open with an error and
+your existing connection settings remain active. Try saving again after
+unlocking the device.
+
+![Connection settings after a failed save](images/settings-save-error.png)
 
 ## 4. Routing: choosing what each screen shows
 
