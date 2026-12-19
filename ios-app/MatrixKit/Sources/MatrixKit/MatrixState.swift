@@ -2,15 +2,15 @@ import Foundation
 
 /// Normalized matrix state -- the same shape `MatrixClient.get_state()`
 /// returns in the Python clients (see docs/PROTOCOL.md).
-public struct MatrixState: Equatable, Sendable {
-    public struct Device: Equatable, Sendable {
+public struct MatrixState: Equatable, Sendable, Codable {
+    public struct Device: Equatable, Sendable, Codable {
         public var ip: String
         public var account: String
         public var firmware: String
         public var userGroup: String
     }
 
-    public struct Input: Equatable, Sendable, Identifiable {
+    public struct Input: Equatable, Sendable, Identifiable, Codable {
         public var index: Int
         public var name: String
         public var edidPreset: Int
@@ -18,7 +18,7 @@ public struct MatrixState: Equatable, Sendable {
         public var id: Int { index }
     }
 
-    public struct Output: Equatable, Sendable, Identifiable {
+    public struct Output: Equatable, Sendable, Identifiable, Codable {
         public var index: Int
         public var name: String
         /// 1-based input currently routed to this output.
@@ -39,7 +39,7 @@ public struct MatrixState: Equatable, Sendable {
 }
 
 /// Which output feeds ARC / audio extraction.
-public enum AudioSource: Int, CaseIterable, Sendable, Identifiable {
+public enum AudioSource: Int, CaseIterable, Sendable, Identifiable, Codable {
     case off = 0
     case outA = 1
     case outB = 2
