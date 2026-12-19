@@ -7,18 +7,11 @@ import Observation
 @MainActor
 @Observable
 final class MatrixStore {
-    enum Connection: Equatable {
-        case connecting
-        case connected
-        case lost(String)
-    }
+    typealias Connection = ConnectionTracker.Connection
 
     static let pollInterval: Duration = .seconds(3)
-    /// Consecutive failed polls before the UI reports "Connection lost".
-    static let failuresBeforeLost = 3
 
     private(set) var state: MatrixState?
-    private(set) var connection: Connection = .connecting
     /// Number of user actions in flight. Polls stand down while any are
     /// pending, since the actions' own results are fresher.
     private(set) var pendingActions = 0
@@ -26,19 +19,20 @@ final class MatrixStore {
     /// A non-error heads-up, e.g. "the matrix is restarting".
     var notice: String?
 
+    /// Reachability rules live in MatrixKit; the store feeds it results.
+    private var tracker = ConnectionTracker()
     private var service: (any MatrixService)?
     private var pollTask: Task<Void, Never>?
     /// Bumped on every connect, so results from a previous service (still in
     /// flight when the user switched hosts) are dropped instead of applied.
     private var generation = 0
-    /// While the device is expected to be offline (rebooting, changing IP),
-    /// failed polls show "Connecting…" instead of "Connection lost".
-    private var expectOfflineUntil: ContinuousClock.Instant?
-    /// Failed polls in a row; reset by any successful read.
-    private(set) var consecutiveFailures = 0
+
+    var connection: Connection { tracker.connection }
+    /// Failed polls in a row; the UI shows the retry count from this.
+    var consecutiveFailures: Int { tracker.consecutiveFailures }
     /// The most recent poll error while still retrying, so the connecting
     /// screen can explain the delay. Cleared by a successful read.
-    private(set) var lastError: String?
+    var lastError: String? { tracker.lastError }
 
     var isBusy: Bool { pendingActions > 0 }
 
@@ -57,11 +51,7 @@ final class MatrixStore {
         pollTask?.cancel()
         generation += 1
         state = nil
-        consecutiveFailures = 0
-        lastError = nil
-        connection = .connecting
-        // expectOfflineUntil deliberately survives a reconnect: after an IP
-        // change we reconnect to the new address while the device moves.
+        tracker.reset()
         self.service = service
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -79,22 +69,12 @@ final class MatrixStore {
             let next = try await service.state()
             guard generation == self.generation, !isBusy else { return }
             state = next
-            connection = .connected
-            consecutiveFailures = 0
-            lastError = nil
-            expectOfflineUntil = nil
+            tracker.recordSuccess()
         } catch {
             guard generation == self.generation else { return }
-            consecutiveFailures += 1
-            lastError = error.localizedDescription
-            if let until = expectOfflineUntil, ContinuousClock.now < until {
-                connection = .connecting
-            } else if consecutiveFailures >= Self.failuresBeforeLost {
-                // A single slow or dropped response is common with the
-                // device's embedded server; only report a loss once it
-                // persists, and keep showing the last known state until then.
-                connection = .lost(error.localizedDescription)
-            }
+            // Failures are counted in the tracker; the last known state stays
+            // on screen until the connection is reported lost.
+            tracker.recordFailure(error, now: .now)
         }
     }
 
@@ -126,8 +106,7 @@ final class MatrixStore {
                 guard generation == self.generation else { return }
                 onSuccess?()
                 if let expectOffline {
-                    expectOfflineUntil = .now + expectOffline
-                    connection = .connecting
+                    tracker.expectOffline(for: expectOffline, now: .now)
                     return
                 }
                 // Mirror the web API, where every POST returns fresh state --
@@ -135,15 +114,13 @@ final class MatrixStore {
                 // action's read can't clobber a later optimistic update.
                 if pendingActions == 1 {
                     state = try await service.state()
-                    connection = .connected
+                    tracker.recordSuccess()
                 }
             } catch {
                 guard generation == self.generation else { return }
                 errorMessage = error.localizedDescription
                 if pendingActions == 1 { state = snapshot }
-                if (error as? MatrixError)?.isConnectivity ?? true {
-                    connection = .lost(error.localizedDescription)
-                }
+                tracker.actionFailed(error)
             }
         }
     }
