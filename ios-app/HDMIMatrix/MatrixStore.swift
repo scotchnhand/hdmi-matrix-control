@@ -210,12 +210,14 @@ final class MatrixStore {
     ///   - expectOffline: the command takes the device offline (reboot, IP
     ///     change); skip the follow-up read and treat failed polls for this
     ///     long as "Connecting…".
-    ///   - onSuccess: runs on the main actor after the command succeeds.
+    ///   - onSuccess: return false to skip follow-up work against this service.
+    ///   - onFinish: releases any reservation even if the task was cancelled.
     @discardableResult
     func perform(
         optimistic: ((inout MatrixState) -> Void)? = nil,
         expectOffline: Duration? = nil,
-        onSuccess: (@MainActor () async -> Void)? = nil,
+        onSuccess: (@MainActor () async -> Bool)? = nil,
+        onFinish: (@MainActor () -> Void)? = nil,
         _ action: @escaping (any MatrixService) async throws -> Void
     ) -> Task<Void, Never>? {
         // Backstop for the disabled controls: nothing changes while the state is cached.
@@ -227,13 +229,16 @@ final class MatrixStore {
         actionRevision += 1
         let id = UUID()
         let task = Task {
-            defer { if generation == self.generation { actions[id] = nil } }
+            defer {
+                if generation == self.generation { actions[id] = nil }
+                onFinish?()
+            }
             guard !Task.isCancelled else { return }
             var followUpRevision: Int?
             do {
                 try await action(service)
                 guard !Task.isCancelled, generation == self.generation else { return }
-                await onSuccess?()
+                if let onSuccess, await !onSuccess() { return }
                 guard generation == self.generation else { return }
                 if let expectOffline {
                     tracker.expectOffline(for: expectOffline, now: .now)
@@ -307,6 +312,7 @@ final class MatrixStore {
     func reboot() {
         perform(expectOffline: .seconds(30), onSuccess: { [weak self] in
             self?.notice = "The matrix is restarting. It'll reconnect in about 15 seconds."
+            return true
         }) {
             try await $0.reboot()
         }
@@ -315,6 +321,7 @@ final class MatrixStore {
     func factoryReset() {
         perform(expectOffline: .seconds(30), onSuccess: { [weak self] in
             self?.notice = "The matrix is resetting to factory defaults. If it doesn't reconnect, its IP address may have changed."
+            return true
         }) {
             try await $0.factoryReset()
         }

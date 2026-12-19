@@ -76,6 +76,43 @@ final class ConnectionSettings {
         guard ready, !saving else { return false }
         saving = true
         defer { saving = false }
+        return await persist(host: host, username: username, password: password, demoMode: demoMode)
+    }
+
+    /// Reserve the same slot as a sheet save before dispatching a command
+    /// that will change how we reach the device.
+    @discardableResult
+    func changeDevice(
+        using store: MatrixStore,
+        host: String? = nil,
+        username: String? = nil,
+        password: String? = nil,
+        expectOffline: Duration? = nil,
+        _ command: @escaping (any MatrixService) async throws -> Void
+    ) -> Task<Void, Never>? {
+        guard ready, !saving else { return nil }
+        saving = true
+        let generation = store.generation
+        let task = store.perform(expectOffline: expectOffline, onSuccess: {
+            guard !self.demoMode else { return true }
+            let saved = await self.persist(
+                host: host ?? self.host, username: username ?? self.username,
+                password: password ?? self.password, demoMode: false
+            )
+            if !saved, store.generation == generation {
+                store.errorMessage = "The matrix changed, but the app couldn’t save the new connection. Update it in Connection settings."
+            }
+            // The old login or address may no longer work. A successful
+            // save triggers its own reconnect via revision.
+            return false
+        }, onFinish: {
+            self.saving = false
+        }, command)
+        if task == nil { saving = false }
+        return task
+    }
+
+    private func persist(host: String, username: String, password: String, demoMode: Bool) async -> Bool {
         errorMessage = nil
         do {
             try await credentials.write(password)

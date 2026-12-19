@@ -294,6 +294,9 @@ extension SessionTests {
         }
         try await credentials.writes.waitForFirst()
         XCTAssertTrue(settings.saving)
+        let store = MatrixStore()
+        store.connect(to: MockMatrixClient(latency: .zero))
+        XCTAssertNil(settings.changeDevice(using: store, host: "other") { _ in XCTFail() })
         let duplicate = await settings.save(host: "duplicate", username: "", password: "", demoMode: true)
         XCTAssertFalse(duplicate)
         await credentials.writes.resume()
@@ -318,4 +321,54 @@ extension SessionTests {
 
 private extension ControlledCredentials {
     func lock() { fail = true }
+}
+
+extension SessionTests {
+    @MainActor
+    func testDeviceChangeReservesSettingsAndPreservesSaveWarning() async throws {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(false, forKey: "demoMode")
+        let credentials = ControlledCredentials()
+        await credentials.allow()
+        let settings = ConnectionSettings(defaults: defaults, credentials: credentials)
+        await settings.load()
+        let service = SuspendedService(fails: true)
+        await service.gate.resume()
+        let store = MatrixStore()
+        store.connect(to: service)
+        let command = Gate()
+        addTeardownBlock {
+            await command.resume()
+            await credentials.writes.resume()
+        }
+        await credentials.lock()
+        let change = settings.changeDevice(using: store, password: "updated") { _ in
+            await command.enter()
+        }
+        XCTAssertTrue(settings.saving)
+        try await command.waitForFirst()
+        let saved = await settings.save(host: "other", username: "", password: "", demoMode: true)
+        XCTAssertFalse(saved)
+        XCTAssertNil(settings.changeDevice(using: store, host: "other") { _ in XCTFail() })
+        await command.resume()
+        try await credentials.writes.waitForFirst()
+        XCTAssertNil(settings.changeDevice(using: store, host: "other") { _ in XCTFail() })
+        await credentials.writes.resume()
+        await change?.value
+        XCTAssertFalse(settings.saving)
+        XCTAssertEqual(settings.revision, 0)
+        XCTAssertTrue(store.errorMessage?.contains("Connection settings") == true)
+        let reads = await service.gate.calls
+        XCTAssertEqual(reads, 0)
+
+        let failed = settings.changeDevice(using: store, host: "other") { _ in throw MatrixError("failed") }
+        await failed?.value
+        XCTAssertFalse(settings.saving)
+        let cancelled = settings.changeDevice(using: store, host: "other") { _ in XCTFail() }
+        cancelled?.cancel()
+        await cancelled?.value
+        XCTAssertFalse(settings.saving)
+    }
 }
