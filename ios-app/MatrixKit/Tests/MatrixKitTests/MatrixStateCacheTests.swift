@@ -61,6 +61,28 @@ final class MatrixStateCacheTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: object).write(to: fileURL)
 
         XCTAssertNil(cache.load(key: "demo"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
+    func testSavesIntoMissingNestedDirectory() {
+        let nestedURL = directory.appendingPathComponent("a/b/state.json")
+        let cache = MatrixStateCache(fileURL: nestedURL)
+        let state = MockMatrixClient.initialState()
+
+        cache.save(state, key: "demo")
+
+        XCTAssertEqual(cache.load(key: "demo"), state)
+    }
+
+    func testFileHasVersionKeyAndStateOnDisk() throws {
+        let cache = MatrixStateCache(fileURL: fileURL)
+        cache.save(MockMatrixClient.initialState(), key: "host:a.local")
+
+        let data = try Data(contentsOf: fileURL)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["version", "key", "state"])
+        XCTAssertEqual(object["version"] as? Int, 1)
+        XCTAssertEqual(object["key"] as? String, "host:a.local")
     }
 
     func testSaveOverwrites() {

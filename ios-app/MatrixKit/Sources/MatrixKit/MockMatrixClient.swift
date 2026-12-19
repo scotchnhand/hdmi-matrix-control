@@ -20,8 +20,8 @@ public actor MockMatrixClient: MatrixService {
     private var routes: [Int: Int] = [:]
     private var power: [Int: Bool] = [:]
     private var edid: [Int: Int] = [:]
-    private var arc = AudioSource.off
-    private var extraction = AudioSource.outA
+    private var arc = Seed.arc
+    private var extraction = Seed.extraction
     private let latency: Duration
 
     public init(latency: Duration = .milliseconds(150)) {
