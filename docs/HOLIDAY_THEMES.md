@@ -55,12 +55,13 @@ Each entry in `holidays` has:
 | --- | --- |
 | `id`, `name` | Stable identifier and display name. |
 | `regions` | Optional list of regions (`US`, `CA`) the holiday is limited to. Omit for everywhere. |
-| `rule` | `{"type": "fixed", "month", "day"}`, `{"type": "nth-weekday", "month", "weekday", "n"}` (weekday 0 = Sunday), or `{"type": "offset", "from": <id>, "days"}`. |
+| `rule` | `{"type": "fixed", "month", "day"}`, `{"type": "nth-weekday", "month", "weekday", "n"}` (weekday 0 = Sunday), `{"type": "offset", "from": <id>, "days"}`, or `{"type": "table", "dates": [...]}` for dates no calendar rule covers. Record `source` and `as_of` next to `dates`. |
 | `window` | `before` / `after`: days around the holiday on which the theme shows. |
 | `palette` | `dark` and `light`, each with exactly the tokens listed in `tokens`. |
 
-Order matters: when two windows overlap, the earlier entry wins. A client that
-meets a rule type it doesn't know treats that holiday as never active.
+A holiday's own day always shows that holiday. Otherwise, when two windows
+overlap, the earlier entry wins. A client that meets a rule type it doesn't
+know treats that holiday as never active.
 
 `cases` holds the shared test cases (`active`, `upcoming`, `locale_regions`).
 The web suite (`hdmi-matrix-ui/frontend-tests/holidays.test.js`) and MatrixKit's

@@ -39,8 +39,22 @@ test('every holiday is well formed', () => {
   for (const holiday of catalog.holidays) {
     assert.match(holiday.id, /^[a-z0-9-]+$/);
     assert.ok(holiday.name, holiday.id);
-    assert.ok(['fixed', 'nth-weekday', 'offset'].includes(holiday.rule.type), holiday.id);
+    assert.ok(['fixed', 'nth-weekday', 'offset', 'table'].includes(holiday.rule.type), holiday.id);
     if (holiday.rule.type === 'offset') assert.ok(ids.includes(holiday.rule.from), holiday.id);
+    if (holiday.rule.type === 'table') {
+      const dates = holiday.rule.dates;
+      assert.ok(Array.isArray(dates) && dates.length > 0, holiday.id);
+      const years = new Set();
+      dates.forEach((iso, i) => {
+        assert.match(iso, /^\d{4}-\d{2}-\d{2}$/, holiday.id);
+        const [y, m, d] = iso.split('-').map(Number);
+        const utc = new Date(Date.UTC(y, m - 1, d));
+        assert.ok(utc.getUTCMonth() + 1 === m && utc.getUTCDate() === d, `${holiday.id}: ${iso} is not a date`);
+        if (i > 0) assert.ok(iso > dates[i - 1], `${holiday.id}: dates must ascend`);
+        assert.ok(!years.has(y), `${holiday.id}: more than one date in ${y}`);
+        years.add(y);
+      });
+    }
     assert.ok(Number.isInteger(holiday.window.before) && holiday.window.before >= 0, holiday.id);
     assert.ok(Number.isInteger(holiday.window.after) && holiday.window.after >= 0, holiday.id);
     for (const region of holiday.regions || []) assert.ok(catalog.regions.includes(region), holiday.id);
@@ -82,6 +96,31 @@ test('a rule this version does not know is never active', () => {
   assert.equal(themes.activeHoliday(odd, { year: 2026, month: 1, day: 1 }, 'US'), null);
   const loop = { holidays: [{ id: 'x', rule: { type: 'offset', from: 'x', days: 1 }, window: {} }] };
   assert.equal(themes.activeHoliday(loop, { year: 2026, month: 1, day: 1 }, 'US'), null);
+});
+
+test('a table rule falls only on its listed dates', () => {
+  const t = { holidays: [{ id: 't', rule: { type: 'table', dates: ['2026-11-08', '2027-10-29', 'not-a-date'] }, window: { before: 2, after: 1 } }] };
+  const on = (iso) => { const h = themes.activeHoliday(t, themes.parseDate(iso), 'US'); return h ? h.id : null; };
+  assert.equal(on('2026-11-05'), null);
+  assert.equal(on('2026-11-06'), 't');
+  assert.equal(on('2026-11-09'), 't');
+  assert.equal(on('2026-11-10'), null);
+  assert.equal(on('2027-10-29'), 't');
+  assert.equal(on('2028-10-17'), null); // no entry for 2028
+  const empty = { holidays: [{ id: 'e', rule: { type: 'table' }, window: { before: 0, after: 0 } }] };
+  assert.equal(themes.activeHoliday(empty, { year: 2026, month: 11, day: 8 }, 'US'), null);
+});
+
+test("a holiday's own day beats another holiday's window", () => {
+  const c = { holidays: [
+    { id: 'a', rule: { type: 'fixed', month: 10, day: 29 }, window: { before: 7, after: 2 } },
+    { id: 'b', rule: { type: 'fixed', month: 10, day: 31 }, window: { before: 10, after: 0 } },
+  ] };
+  const on = (d) => themes.activeHoliday(c, { year: 2027, month: 10, day: d }, 'US').id;
+  assert.equal(on(21), 'b'); // only b's window
+  assert.equal(on(22), 'a'); // both windows: earlier entry wins
+  assert.equal(on(30), 'a');
+  assert.equal(on(31), 'b'); // b's own day beats a's window
 });
 
 // ---------- palette vs. the stylesheet ----------
