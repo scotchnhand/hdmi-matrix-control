@@ -21,9 +21,14 @@ public actor MatrixClient: MatrixService {
     /// True once any request has succeeded. Until then a wrong address is
     /// the likelier problem than a slow device, so we fail fast.
     private var hasConnected = false
-    private var tail: Task<Void, Never>?
-    /// Includes the active operation and callers waiting for their turn.
-    private(set) var pendingOperations = 0
+    private var endpoint: String {
+        let key = host.lowercased()
+        return key.hasSuffix(":80") ? String(key.dropLast(3)) : key
+    }
+
+    var pendingOperations: Int {
+        get async { await EndpointQueues.shared.count(for: endpoint) }
+    }
 
     /// Reduce whatever the user typed to a bare host (and optional port):
     /// `http://192.168.1.168/` and ` matrix.local ` both work. Returns nil
@@ -147,30 +152,6 @@ public actor MatrixClient: MatrixService {
         }
     }
 
-    /// The device's embedded server can lock up under concurrent requests,
-    /// so every call goes through this single queue. (Actor isolation alone
-    /// isn't enough: actors are re-entrant across `await`.)
-    private func serialized<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
-        try Task.checkCancellation()
-        pendingOperations += 1
-        defer { pendingOperations -= 1 }
-        let previous = tail
-        let task = Task<T, Error> {
-            // Even cancelled waiters must drain their predecessor before releasing the tail.
-            await previous?.value
-            try Task.checkCancellation()
-            return try await operation()
-        }
-        tail = Task { _ = try? await task.value }
-        return try await withTaskCancellationHandler {
-            let result = await task.result
-            try Task.checkCancellation()
-            return try result.get()
-        } onCancel: {
-            task.cancel()
-        }
-    }
-
     // MARK: - Auth
 
     private func login() async throws {
@@ -207,7 +188,7 @@ public actor MatrixClient: MatrixService {
     }
 
     public func state() async throws -> MatrixState {
-        try await serialized {
+        try await EndpointQueues.shared.run(on: endpoint) {
             let video = try await self.get("video", callback: "VideoCallback")
             let audio = try await self.get("audio", callback: "AudioCallback")
             let edid = try await self.get("edid", callback: "EdidCallback")
@@ -218,7 +199,7 @@ public actor MatrixClient: MatrixService {
     // MARK: - Commands
 
     private func command(_ page: String, _ body: String) async throws {
-        try await serialized {
+        try await EndpointQueues.shared.run(on: endpoint) {
             try await self.ensureLogin()
             _ = try await self.request("POST", page, body: body)
         }
@@ -268,5 +249,48 @@ public actor MatrixClient: MatrixService {
     public func factoryReset() async throws {
         try await command("system_set", "#factory0")
         setLoggedOut()
+    }
+}
+
+/// The embedded server can lock up under concurrent requests. A replacement
+/// client must wait for its predecessor's transport even after cancellation.
+/// Only queue bookkeeping is shared across hosts, never login state or work.
+private actor EndpointQueues {
+    static let shared = EndpointQueues()
+
+    private struct Queue {
+        let tail: Task<Void, Never>
+        var pending: Int
+    }
+
+    private var queues: [String: Queue] = [:]
+
+    func count(for endpoint: String) -> Int { queues[endpoint]?.pending ?? 0 }
+
+    func run<T: Sendable>(
+        on endpoint: String,
+        _ operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        try Task.checkCancellation()
+        let previous = queues[endpoint]?.tail
+        let task = Task<T, Error> {
+            // Even cancelled waiters must drain their predecessor before releasing the tail.
+            await previous?.value
+            try Task.checkCancellation()
+            return try await operation()
+        }
+        let tail = Task<Void, Never> { _ = try? await task.value }
+        queues[endpoint] = Queue(tail: tail, pending: count(for: endpoint) + 1)
+        defer {
+            queues[endpoint]?.pending -= 1
+            if count(for: endpoint) == 0 { queues[endpoint] = nil }
+        }
+        return try await withTaskCancellationHandler {
+            let result = await task.result
+            try Task.checkCancellation()
+            return try result.get()
+        } onCancel: {
+            task.cancel()
+        }
     }
 }

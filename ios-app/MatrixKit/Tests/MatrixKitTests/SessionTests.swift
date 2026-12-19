@@ -1,21 +1,36 @@
 import XCTest
 @testable import MatrixKit
 
+private struct TimedOut: Error {}
+
+private func eventually(
+    file: StaticString = #filePath, line: UInt = #line,
+    _ condition: () async -> Bool
+) async throws {
+    let deadline = ContinuousClock.now + .seconds(3)
+    while !(await condition()) {
+        guard ContinuousClock.now < deadline else {
+            XCTFail("Timed out waiting for condition", file: file, line: line)
+            throw TimedOut()
+        }
+        try await Task.sleep(for: .milliseconds(1))
+    }
+}
+
 private actor Gate {
     private var release: CheckedContinuation<Void, Never>?
-    private var arrival: CheckedContinuation<Void, Never>?
+    private var open = false
     private(set) var calls = 0
     private(set) var overlapped = false
     private(set) var sawCancellation = false
 
-    func waitForFirst() async {
-        if calls == 0 { await withCheckedContinuation { arrival = $0 } }
+    func waitForFirst() async throws {
+        try await eventually { self.calls > 0 }
     }
 
     func enter() async {
         calls += 1
-        if calls == 1 {
-            arrival?.resume()
+        if calls == 1, !open {
             await withCheckedContinuation { release = $0 }
             sawCancellation = Task.isCancelled
         } else if release != nil {
@@ -24,6 +39,7 @@ private actor Gate {
     }
 
     func resume() {
+        open = true
         release?.resume()
         release = nil
     }
@@ -50,19 +66,21 @@ private struct SuspendedService: MatrixService {
 
 final class SessionTests: XCTestCase {
     @MainActor
-    func testReplacementResetsActionsDuringFollowUp() async {
+    func testReplacementResetsActionsDuringFollowUp() async throws {
         for fails in [false, true] {
             let store = MatrixStore()
             let old = SuspendedService(fails: fails)
             store.connect(to: old)
             let action = store.perform { _ in }
             XCTAssertTrue(store.isBusy)
-            await old.gate.waitForFirst()
+            addTeardownBlock { await old.gate.resume() }
+            try await old.gate.waitForFirst()
             store.connect(to: MockMatrixClient(latency: .zero))
             XCTAssertFalse(store.isBusy)
             let current = Gate()
             let pending = store.perform { _ in await current.enter() }
-            await current.waitForFirst()
+            addTeardownBlock { await current.resume() }
+            try await current.waitForFirst()
             await old.gate.resume()
             await action?.value
             XCTAssertEqual(store.pendingActions, 1)
@@ -76,12 +94,13 @@ final class SessionTests: XCTestCase {
     }
 
     @MainActor
-    func testCancelledAndDuplicateRefresh() async {
+    func testCancelledAndDuplicateRefresh() async throws {
         let store = MatrixStore()
         let service = SuspendedService()
         store.connect(to: service)
         let first = Task { await store.refresh() }
-        await service.gate.waitForFirst()
+        addTeardownBlock { await service.gate.resume() }
+        try await service.gate.waitForFirst()
         await store.refresh()
         first.cancel()
         await service.gate.resume()
@@ -95,23 +114,62 @@ final class SessionTests: XCTestCase {
     }
 
     @MainActor
-    func testPollingStopsAndRestartsOnSameSession() async {
+    func testPollingStopsAndRestartsOnSameSession() async throws {
         let store = MatrixStore()
         let service = SuspendedService()
         store.connect(to: service)
         let first = Task { await store.poll() }
-        await service.gate.waitForFirst()
+        defer { first.cancel() }
+        addTeardownBlock { await service.gate.resume() }
+        try await service.gate.waitForFirst()
         store.stopPolling()
         store.stopPolling()
         await service.gate.resume()
         await first.value
         XCTAssertNil(store.state)
         let second = Task { await store.poll() }
-        while store.state == nil { await Task.yield() }
+        defer { second.cancel() }
+        try await eventually { store.state != nil }
         second.cancel()
         await second.value
         let calls = await service.gate.calls
         XCTAssertEqual(calls, 2)
+    }
+
+    @MainActor
+    func testSameHostReplacementWaitsWhileAnotherHostProceeds() async throws {
+        let gate = Gate()
+        addTeardownBlock { await gate.resume() }
+        let device = FakeDevice()
+        let transport: MatrixClient.Transport = { request in
+            await gate.enter()
+            return try await device.handle(request)
+        }
+        let store = MatrixStore()
+        store.connect(to: MatrixClient(host: "example.test", transport: transport))
+        let old = Task { await store.refresh() }
+        try await gate.waitForFirst()
+        let replacement = MatrixClient(host: "http://EXAMPLE.test:80/", transport: transport)
+        store.connect(to: replacement)
+        let fresh = Task { await store.refresh() }
+        try await eventually {
+            if await gate.overlapped { return true }
+            return await replacement.pendingOperations == 2
+        }
+        let other = MatrixStore()
+        other.connect(to: FakeDevice().client())
+        let unrelated = Task { await other.refresh() }
+        try await eventually { other.state != nil }
+        await unrelated.value
+        let calls = await gate.calls
+        XCTAssertEqual(calls, 1)
+        XCTAssertNil(store.state)
+        await gate.resume()
+        await old.value
+        await fresh.value
+        XCTAssertNotNil(store.state)
+        let overlap = await gate.overlapped
+        XCTAssertFalse(overlap)
     }
 
     func testCancelledRequestsPreserveQueue() async throws {
@@ -122,13 +180,14 @@ final class SessionTests: XCTestCase {
             return try await device.handle(request)
         }
         let first = Task { try await client.state() }
-        await gate.waitForFirst()
+        addTeardownBlock { await gate.resume() }
+        try await gate.waitForFirst()
         let queued = Task { try await client.reboot() }
-        while await client.pendingOperations < 2 { await Task.yield() }
+        try await eventually { await client.pendingOperations >= 2 }
         queued.cancel()
         first.cancel()
         let later = Task { try await client.state() }
-        while await client.pendingOperations < 3 { await Task.yield() }
+        try await eventually { await client.pendingOperations >= 3 }
         await gate.resume()
         do { _ = try await first.value; XCTFail() } catch is CancellationError {}
         do { try await queued.value; XCTFail() } catch is CancellationError {}
