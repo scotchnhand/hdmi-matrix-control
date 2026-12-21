@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.1](https://github.com/scotchnhand/hdmi-matrix-control/compare/v1.7.0...v1.7.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **ios:** isolate connection sessions and move persistence off the main actor ([#118](https://github.com/scotchnhand/hdmi-matrix-control/issues/118)) ([64a406d](https://github.com/scotchnhand/hdmi-matrix-control/commit/64a406d72697f7f9e1e464b9217fb0c6579ade98))
+
 ## [1.7.0](https://github.com/scotchnhand/hdmi-matrix-control/compare/v1.6.0...v1.7.0) (2026-12-19)
 
 
