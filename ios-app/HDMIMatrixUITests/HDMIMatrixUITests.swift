@@ -81,9 +81,8 @@ final class HDMIMatrixUITests: XCTestCase {
         let reboot = app.buttons["Reboot matrix"]
         scrollTo(reboot)
         snap("10-danger-zone")
-        reboot.tap()
         let confirm = app.buttons["Reboot"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        tap(reboot, until: confirm)
         snap("11-reboot-confirm")
         confirm.tap()
 
@@ -217,6 +216,32 @@ final class HDMIMatrixUITests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(element.isHittable, "couldn't scroll to \(element)")
+        waitUntilStill(element)
+    }
+
+    /// Waits until `element` stops moving, so a tap right after a swipe doesn't
+    /// land while the list is still decelerating and get eaten as a scroll stop.
+    private func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 3) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var last = element.frame
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame
+            if now == last { return }
+            last = now
+        }
+    }
+
+    /// Taps `element` and waits for `result` to appear. Tries the tap once more
+    /// if nothing appeared, because on CI a tap on a Form row sometimes doesn't
+    /// register (seen on main three times at the reboot step). Never taps again
+    /// once `result` is showing, so it can't open a second dialog.
+    private func tap(_ element: XCUIElement, until result: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        element.tap()
+        if result.waitForExistence(timeout: 3) { return }
+        XCTAssertTrue(element.isHittable, "\(element) stopped being tappable before \(result) appeared", file: file, line: line)
+        element.tap()
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "\(result) never appeared after tapping \(element) twice", file: file, line: line)
     }
 
     private func expectSelected(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
