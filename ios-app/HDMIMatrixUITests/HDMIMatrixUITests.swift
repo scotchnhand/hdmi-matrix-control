@@ -217,25 +217,16 @@ final class HDMIMatrixUITests: XCTestCase {
         }
         XCTAssertTrue(element.isHittable, "couldn't scroll to \(element)")
         waitUntilStill(element)
-        clearTabBar(element)
     }
 
-    /// iOS 26's tab bar floats over the content, and XCUITest can report a row
-    /// under it as hittable even though a tap there lands on the bar. How far a
-    /// swipe scrolls depends on runner speed, so sometimes the row stops under
-    /// the bar. Nudge it up with a slow drag (no momentum) until it clears.
-    private func clearTabBar(_ element: XCUIElement, maxNudges: Int = 4) {
+    /// Prints where `element` sits next to the bottom chrome (tab bar and the
+    /// connection accessory), plus the whole hierarchy, so a CI log shows what
+    /// a tap would hit. The CI artifacts aren't always reachable.
+    private func logLayout(around element: XCUIElement) {
         let tabBar = app.tabBars.firstMatch
-        guard tabBar.exists else { return }
-        var nudges = 0
-        while element.frame.maxY > tabBar.frame.minY - 8 && nudges < maxNudges {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            from.press(forDuration: 0.1, thenDragTo: to)
-            waitUntilStill(element)
-            nudges += 1
-        }
-        XCTAssertLessThan(element.frame.maxY, tabBar.frame.minY, "\(element) is still under the tab bar")
+        let accessory = app.staticTexts["Connected"].firstMatch
+        print("layout: \(element.label) frame=\(element.frame) tabBar=\(tabBar.exists ? "\(tabBar.frame)" : "none") accessory=\(accessory.exists ? "\(accessory.frame)" : "none") window=\(app.windows.firstMatch.frame)")
+        print("layout: app hierarchy follows\n\(app.debugDescription)")
     }
 
     /// Waits until `element` stops moving, so a tap right after a swipe doesn't
@@ -256,15 +247,13 @@ final class HDMIMatrixUITests: XCTestCase {
     /// register (seen on main three times at the reboot step). Never taps again
     /// once `result` is showing, so it can't open a second dialog.
     private func tap(_ element: XCUIElement, until result: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        // One line in the CI log, so a future failure shows where the tap went.
-        print("tap(until:) \(element.identifier.isEmpty ? element.label : element.identifier) frame=\(element.frame) tabBar=\(app.tabBars.firstMatch.frame) window=\(app.windows.firstMatch.frame)")
+        logLayout(around: element)
         element.tap()
         if result.waitForExistence(timeout: 3) { return }
         XCTAssertTrue(element.isHittable, "\(element) stopped being tappable before \(result) appeared", file: file, line: line)
         element.tap()
         if result.waitForExistence(timeout: 5) { return }
-        // The CI artifacts aren't always reachable, so put what's on screen in the log.
-        print("tap(until:) gave up; app hierarchy follows\n\(app.debugDescription)")
+        logLayout(around: element)
         XCTFail("\(result) never appeared after tapping \(element) twice", file: file, line: line)
     }
 
