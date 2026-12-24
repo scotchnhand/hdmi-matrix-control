@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.2](https://github.com/scotchnhand/hdmi-matrix-control/compare/v1.7.1...v1.7.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ha:** cap habluetooth below 10 for the integration tests ([#120](https://github.com/scotchnhand/hdmi-matrix-control/issues/120)) ([7f27d0c](https://github.com/scotchnhand/hdmi-matrix-control/commit/7f27d0cea9a418b4983decab1d6ec50569737ccd))
+
 ## [1.7.1](https://github.com/scotchnhand/hdmi-matrix-control/compare/v1.7.0...v1.7.1) (2026-12-19)
 
 
