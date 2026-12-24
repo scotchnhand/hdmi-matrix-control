@@ -217,6 +217,57 @@ final class HDMIMatrixUITests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(element.isHittable, "couldn't scroll to \(element)")
+        waitUntilStill(element)
+
+        // XCUITest calls a row hittable even while it sits behind the floating
+        // tab bar or the connection pill above it, and a tap there hits the pill
+        // instead. How far one swipe scrolls varies run to run, so keep swiping
+        // until the row is clear or the list can't scroll any further.
+        var extra = 0
+        while element.frame.maxY > bottomChromeTop() && extra < 3 {
+            let before = element.frame
+            app.swipeUp(velocity: .slow)
+            waitUntilStill(element)
+            extra += 1
+            if element.frame == before { break }
+        }
+        if element.frame.maxY > bottomChromeTop() { logLayout(around: element) }
+        XCTAssertLessThanOrEqual(element.frame.maxY, bottomChromeTop(),
+                                 "\(element) is still behind the tab bar or connection pill with the list scrolled to its end")
+    }
+
+    /// The top of whatever floats over the bottom of the screen: the tab bar
+    /// and, when it sits above the bar, the connection pill (the tab view's
+    /// bottom accessory, about 15 pt taller than its text).
+    private func bottomChromeTop() -> CGFloat {
+        var top = app.windows.firstMatch.frame.maxY
+        let tabBar = app.tabBars.firstMatch
+        if tabBar.exists { top = min(top, tabBar.frame.minY) }
+        let pill = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH 'Connected' OR label BEGINSWITH 'Connecting' OR label BEGINSWITH 'Connection lost'"
+        )).firstMatch
+        if pill.exists { top = min(top, pill.frame.minY - 16) }
+        return top
+    }
+
+    /// Prints where `element` sits next to the bottom chrome, plus the whole
+    /// hierarchy, so a failing CI log shows what a tap would hit. The CI
+    /// artifacts aren't always reachable.
+    private func logLayout(around element: XCUIElement) {
+        print("layout: \(element.label) frame=\(element.frame) tabBar=\(app.tabBars.firstMatch.frame) bottomChromeTop=\(bottomChromeTop())")
+        print("layout: app hierarchy follows\n\(app.debugDescription)")
+    }
+
+    /// Waits until `element` stops moving after a swipe.
+    private func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 3) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var last = element.frame
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame
+            if now == last { return }
+            last = now
+        }
     }
 
     private func expectSelected(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
