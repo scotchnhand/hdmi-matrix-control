@@ -4,9 +4,9 @@
 # tested with, so those aren't listed separately (they'd conflict). Needs
 # the same Python as current Home Assistant (3.14.2+).
 pytest-homeassistant-custom-component==0.13.375
-ruff>=0.17.6
+ruff>=0.17.8
 # habluetooth 10 removed util.recover_adapter, which the pinned test harness
 # above still patches, so every test errors at setup. Drop this cap when
 # pytest-homeassistant-custom-component moves to a Home Assistant release
 # built for habluetooth 10.
-habluetooth<10
+habluetooth<11
