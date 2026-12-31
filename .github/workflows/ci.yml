@@ -193,7 +193,7 @@ jobs:
 
   ios-unit:
     name: iOS — MatrixKit unit tests
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -205,7 +205,7 @@ jobs:
 
   ios-ui:
     name: iOS — app build + UI tests
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
